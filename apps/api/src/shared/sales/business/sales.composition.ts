@@ -4,11 +4,26 @@
 // used by unit tests, which build their own fake `deps` (Ch.10.6) — this
 // file is for the Presentation layer to import, mirroring Organization's
 // own `organization.composition.ts` exactly.
+//
+// Cross-module contracts (ADR-005 §5): Inventory's and Organization's
+// published factories are imported from their `module.manifest.ts` only —
+// never their repositories or services — and passed through `deps`, so Sales
+// use cases depend solely on the contract interfaces.
 import { PrismaSalesRepository } from "../repository/sales.repository";
+import { PrismaTransactionRunner } from "../repository/prisma-transaction-runner";
+import { SystemClock } from "./system-clock";
+import { createInventoryProductPricingContract } from "../../inventory/module.manifest";
+import { createOrganizationCompanyTimeZoneContract } from "../../organization/module.manifest";
+import { createAuthorizationPermissionCheckContract } from "../../authorization/module.manifest";
 
 export function createSalesDependencies() {
   return {
     repository: new PrismaSalesRepository(),
+    transactionRunner: new PrismaTransactionRunner(),
+    clock: new SystemClock(),
+    inventoryProductPricing: createInventoryProductPricingContract(),
+    organizationCompanyTimeZone: createOrganizationCompanyTimeZoneContract(),
+    authorizationPermissionCheck: createAuthorizationPermissionCheckContract(),
   };
 }
 

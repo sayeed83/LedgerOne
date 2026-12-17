@@ -25,7 +25,7 @@
 // before being passed in — the same pattern Organization's
 // `createBranch(tenantId, companyId, ...)` uses for its own in-module parent.
 import { Role, CreateRoleProps, UpdateRoleProps } from "../aggregates/role.aggregate";
-import { Permission } from "../entities/permission.entity";
+import { Permission, CreatePermissionProps } from "../entities/permission.entity";
 import { RolePermission } from "../entities/role-permission.entity";
 import { UserRole } from "../entities/user-role.entity";
 
@@ -50,6 +50,8 @@ export interface IAuthorizationRepository {
   retireRole(tenantId: bigint, uuid: string, updatedBy?: bigint | null, tx?: RepositoryTransaction): Promise<Role>;
 
   // --- Permission ---
+  /** Persists a new platform-owned Permission definition (ADR-009 §4) — persistence only; key validation, duplicate detection, and conflict detection are `registerPermission`'s Business-layer concerns. */
+  createPermission(props: CreatePermissionProps, tx?: RepositoryTransaction): Promise<Permission>;
   findPermissionByKey(permissionKey: string): Promise<Permission | null>;
   listPermissions(): Promise<Permission[]>;
   listPermissionsByModule(moduleName: string): Promise<Permission[]>;

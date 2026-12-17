@@ -1,13 +1,15 @@
 // Sales module — Prisma schema.
 // Standards: 06_DATABASE_STANDARDS.md (Ch.2 Naming/Standard Columns, Ch.3 Primary
 // Keys, Ch.4 Foreign Keys, Ch.5 Indexing, Ch.6 Multi-Tenant Isolation, Ch.8 Soft
-// Delete). Business rules: 00_BUSINESS_RULES.md Ch.45 (Customer).
+// Delete). Business rules: 00_BUSINESS_RULES.md Ch.45 (Customer), Ch.46
+// (Price List).
 //
 // Module ownership: this module owns Customer — the Sales-context identity of
 // a party a Company sells to (Ch.45.4), a deliberately distinct Bounded
 // Context from the CRM-context view of the same real-world party (Ch.45.4,
-// `03_ARCHITECTURE.md` Ch.7.5). Database milestone only — no Repository/
-// Business/Presentation layer yet.
+// `03_ARCHITECTURE.md` Ch.7.5) — and Price List + Price List Line (Ch.46).
+// Price List is a Database milestone only — no Repository/Business/
+// Presentation layer for it yet.
 //
 // Cross-module references (FK-002): `companyUuid` is a plain indexed column
 // with no DB-level foreign key — Company lives in Organization's schema
@@ -20,9 +22,6 @@
 //     Location entity exists in the schema yet (mirrors Branch's own
 //     `organization.prisma` precedent of inlining address fields pending
 //     that chapter's own dedicated milestone).
-//   - Price List (Ch.46) relationship: Ch.45.3/45.10 reference an assigned
-//     Price List, but Ch.46 has no schema of its own yet — no placeholder
-//     FK/column was added for it.
 //   - `customerCode`: unlike Company/Branch/Department/Product, Ch.45 does
 //     not define a short internal code field for Customer — none invented.
 
@@ -64,6 +63,10 @@ model Customer {
   /// Customer lifecycle state (00_BUSINESS_RULES.md Ch.45.5): Prospect, Active, OnHold, Inactive.
   status CustomerStatus @default(PROSPECT) @map("status")
 
+  /// Real, in-module RESTRICT FK to this module's own Price List (00_BUSINESS_RULES.md Ch.46.9, PRC-005) — nullable: a Customer is assigned zero or one Price List. Added by the Price List (Ch.46) milestone as an explicitly approved extension of this already-shipped table. Same-Company assignment (PRC-004) is a Business-layer concern, not a DB constraint.
+  priceListId BigInt?    @db.UnsignedBigInt @map("price_list_id")
+  priceList   PriceList? @relation(fields: [priceListId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
   createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
   updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
   createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
@@ -73,6 +76,8 @@ model Customer {
   @@unique([companyUuid, name, deletedAt], map: "uq_customers_company_name_deleted_at")
   @@index([tenantId, companyUuid], map: "idx_customers_tenant_company")
   @@index([tenantId, companyUuid, status], map: "idx_customers_tenant_company_status")
+  // FK-003 — also serves "which Customers are assigned this Price List" (Ch.46.6 step C).
+  @@index([priceListId], map: "idx_customers_price_list_id")
   @@map("customers")
 }
 
@@ -84,4 +89,108 @@ enum CustomerStatus {
   INACTIVE
 
   @@map("customer_status")
+}
+
+/// A Company's default selling prices for its Products (00_BUSINESS_RULES.md
+/// Ch.46.1) — a single, long-lived record whose applicable "version" on any
+/// date is the set of its Price List Lines effective on that date (Ch.46.5,
+/// ADR-004): no Price List Version, quantity-tier, or Customer Segment table
+/// exists. Tenant-owned (MT-001), belonging to exactly one Company (PRC-004)
+/// via `companyUuid`, mirroring Customer's own cross-module Company reference
+/// — never Organization-wide shared master data. No lifecycle status: Ch.46.5
+/// defines no Price List state machine, and approval is deferred to Ch.13
+/// (Ch.46.13, ADR-004).
+///
+/// `currencyUuid` is a cross-module reference (FK-002, no DB-level FK) to
+/// Accounting's `currencies.uuid` (Ch.7) — Currency is owned by the
+/// Accounting module, not Sales. PRC-006 ("Currency cannot be changed once
+/// the Price List has at least one line") is a Business-layer concern.
+///
+/// `name` is unique per Company with `deletedAt` in the constraint
+/// (00_BUSINESS_RULES.md Ch.46.8, 06_DATABASE_STANDARDS.md SD-004), mirroring
+/// Customer's own `uq_customers_company_name_deleted_at`. No code field —
+/// Ch.46.8 defines none.
+model PriceList {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  /// Cross-module reference to Organization's `companies.uuid` (FK-002) — no DB-level FK.
+  companyUuid String @db.Char(36) @map("company_uuid")
+
+  /// Price List name (00_BUSINESS_RULES.md Ch.46.8) — required, unique within its Company. VARCHAR(255) mirrors Customer.name in this same module; Ch.46 documents no length.
+  name String @db.VarChar(255) @map("name")
+
+  /// Cross-module reference to Accounting's `currencies.uuid` (Ch.7, FK-002) — no DB-level FK. Required (Ch.46.8); every line's price is in this Currency.
+  currencyUuid String @db.Char(36) @map("currency_uuid")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines     PriceListLine[]
+  /// Back-relation for Customer's nullable, in-module RESTRICT FK (Ch.46.9, PRC-005) — adds no column to this table.
+  customers Customer[]
+
+  @@unique([companyUuid, name, deletedAt], map: "uq_price_lists_company_name_deleted_at")
+  // Lists a Company's Price Lists (tenant-scoped, IDX-002).
+  @@index([tenantId, companyUuid], map: "idx_price_lists_tenant_company")
+  @@map("price_lists")
+}
+
+/// One Product's unit price on a Price List, from a minimum quantity, over
+/// an effective date range (00_BUSINESS_RULES.md Ch.46.3). Each line is one
+/// quantity-break tier (PRC-001/PRC-003) — tiers are lines distinguished by
+/// `minimumQuantity`, not a separate table. Tenant-owned (MT-001);
+/// `priceListId` is a real, in-module RESTRICT FK (FK-001/FK-003/FK-004).
+/// Mirrors Tax Rule's own effective-dated shape (`accounting.prisma`
+/// `TaxRule.effectiveFrom`/`effectiveTo`, Ch.68.5 "similar to Price Lists").
+///
+/// `productUuid` is a cross-module reference (FK-002, no DB-level FK) to
+/// Inventory's `products.uuid` (Ch.34). PRC-003 (the Product must have a
+/// base Unit) and PRC-004 (the Product must be available to the Price List's
+/// Company) are Business-layer validations.
+///
+/// Deliberately NOT enforced at the database level — Business-layer
+/// concerns for a later milestone: PRC-001's no-overlap rule for the same
+/// Price List + Product + minimum quantity (not expressible as a MySQL
+/// unique constraint); PRC-002/PRC-003's price resolution; PRC-007's
+/// current-date (Company Time Zone, TZ-002) and immutability rules; and
+/// Ch.46.8's minimum quantity >= 1, non-negative price, and end date >=
+/// start date.
+model PriceListLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  priceListId BigInt    @db.UnsignedBigInt @map("price_list_id")
+  priceList   PriceList @relation(fields: [priceListId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Cross-module reference to Inventory's `products.uuid` (FK-002) — no DB-level FK.
+  productUuid String @db.Char(36) @map("product_uuid")
+
+  /// Unit price in the Price List's Currency (00_BUSINESS_RULES.md Ch.46.8). DECIMAL(20,4) mirrors the schema's established monetary-amount convention (`accounting.prisma` file header, `JournalEntryLine.debitAmount`/`creditAmount`; `Customer.creditLimit`).
+  price Decimal @db.Decimal(20, 4) @map("price")
+
+  /// Quantity from which this price applies, in the Product's base Unit (Ch.46.7 PRC-003). DECIMAL(18,6) mirrors the schema's established quantity convention (`inventory.prisma` Stock/Stock Movement/Reorder Level quantities).
+  minimumQuantity Decimal @db.Decimal(18, 6) @map("minimum_quantity")
+
+  /// Effective date range start (Ch.46.5) — inclusive. DATETIME(3) mirrors `TaxRule.effectiveFrom`.
+  effectiveStartDate DateTime  @db.DateTime(3) @map("effective_start_date")
+  /// Effective date range end (Ch.46.5) — inclusive; null means open-ended. DATETIME(3) mirrors `TaxRule.effectiveTo`.
+  effectiveEndDate   DateTime? @db.DateTime(3) @map("effective_end_date")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  // FK-003 — lists a Price List's lines.
+  @@index([priceListId], map: "idx_price_list_lines_price_list_id")
+  // PRC-002/PRC-003 price resolution and PRC-001 overlap validation: lines for one Product on one Price List, by effective start (IDX-002 tenant-leading, IDX-004 equality before range).
+  @@index([tenantId, priceListId, productUuid, effectiveStartDate], map: "idx_price_list_lines_tenant_list_product_start")
+  @@map("price_list_lines")
 }

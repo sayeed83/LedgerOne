@@ -16,6 +16,8 @@ import { ModuleManifest } from "../../common/types/module-manifest.interface";
 export const userManagementManifest: ModuleManifest = {
   name: "UserManagement",
   description: "Owns the User aggregate — identity records scoped to a Tenant/Company/Branch/Department, independent of how a User authenticates.",
+  // No permission keys defined for this module yet (ADR-009 §1).
+  permissions: [],
   publishes: {
     contracts: [],
     events: [],

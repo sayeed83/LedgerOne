@@ -94,3 +94,17 @@ export class PermissionDeniedError extends DomainError {
     super(`User '${userUuid}' does not have permission '${permissionKey}'.`);
   }
 }
+
+/** Raised by `registerPermission` when a declared Permission definition is malformed (ADR-009 §4): the key is not three snake_case `module.resource.action` segments matching `moduleName`/`resource` (03_ARCHITECTURE.md Ch.9.5, 09_SECURITY_GUIDELINES.md AUTHZ-002), the action is not a PRM-002 category, or the description is blank. */
+export class InvalidPermissionDefinitionError extends DomainError {
+  constructor(public readonly permissionKey: string, public readonly reason: string) {
+    super(`Permission definition '${permissionKey}' is invalid: ${reason}.`);
+  }
+}
+
+/** Raised by `registerPermission` when a Permission with the same key is already registered with a different module, resource, action, or description (ADR-009 §2) — the existing definition is never overwritten. */
+export class PermissionDefinitionConflictError extends DomainError {
+  constructor(public readonly permissionKey: string) {
+    super(`Permission '${permissionKey}' is already registered with a different definition; it will not be overwritten.`);
+  }
+}

@@ -14,11 +14,12 @@ import {
   RolePermission as RolePermissionModel,
   UserRole as UserRoleModel,
   RoleStatus as PrismaRoleStatus,
+  PermissionAction as PrismaPermissionAction,
 } from "../../../database/generated/client";
 import { Role, CreateRoleProps, UpdateRoleProps } from "../domain/aggregates/role.aggregate";
 import { RoleStatus } from "../domain/enums/role-status.enum";
 import { PermissionAction } from "../domain/enums/permission-action.enum";
-import { Permission } from "../domain/entities/permission.entity";
+import { Permission, CreatePermissionProps } from "../domain/entities/permission.entity";
 import { RolePermission } from "../domain/entities/role-permission.entity";
 import { UserRole } from "../domain/entities/user-role.entity";
 import { RoleNotFoundError, RolePermissionNotFoundError, UserRoleNotFoundError } from "../domain/errors/authorization.errors";
@@ -170,7 +171,23 @@ export class PrismaAuthorizationRepository implements IAuthorizationRepository {
 
   // --- Permission ---
   // Permission is platform-owned reference data (MT-005) — never
-  // tenant-scoped; this Repository is read-only for it (PRM-001/12.8).
+  // tenant-scoped, no `createdBy`/`updatedBy` (authorization.prisma), and not
+  // user-editable (PRM-001/12.8). Rows are only ever created — through
+  // `registerPermission`, by the platform permissions seed (ADR-009 §4) —
+  // never updated or removed here.
+  async createPermission(props: CreatePermissionProps, tx?: RepositoryTransaction): Promise<Permission> {
+    const row = await this.client(tx).permission.create({
+      data: {
+        uuid: newUuid(),
+        permissionKey: props.permissionKey,
+        moduleName: props.moduleName,
+        resource: props.resource,
+        action: props.action as unknown as PrismaPermissionAction,
+        description: props.description,
+      },
+    });
+    return toPermissionDomain(row);
+  }
 
   async findPermissionByKey(permissionKey: string): Promise<Permission | null> {
     const row = await prisma.permission.findFirst({

@@ -22,3 +22,12 @@ export class Permission {
     public readonly deletedAt: Date | null,
   ) {}
 }
+
+/** Fields required to register a new Permission definition (ADR-009 §4); identity/timestamps are assigned by the database. */
+export interface CreatePermissionProps {
+  permissionKey: string;
+  moduleName: string;
+  resource: string;
+  action: PermissionAction;
+  description: string;
+}

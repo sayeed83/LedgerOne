@@ -8,8 +8,13 @@ import { CustomerStatus } from "../enums/customer-status.enum";
 // (cross-module reference, FK-002, no DB-level FK), mirroring Product's own
 // ownership shape. Data shape only — no lifecycle transition methods, no
 // credit-limit/outstanding-balance validation (CUS-002), no Business
-// Location (Ch.9) or Price List (Ch.46) integration; all Business-layer
-// concerns for a later milestone.
+// Location (Ch.9) integration; all Business-layer concerns for a later
+// milestone.
+//
+// `priceListId` is the Customer's optional Price List assignment (Ch.46.9,
+// PRC-005) — a real, in-module foreign key (sales.prisma), a plain bigint
+// mirroring Product's own `unitId`. Same-Company assignment (PRC-004) is a
+// Business-layer concern, not validated here.
 //
 // `creditLimit` is a DECIMAL(20,4) column (sales.prisma) mapped to a plain
 // fixed-point string, mirroring Reorder Level's own quantity-field mapping
@@ -32,6 +37,7 @@ export class Customer {
     public readonly creditLimit: string,
     public readonly paymentTerms: string | null,
     public readonly status: CustomerStatus,
+    public readonly priceListId: bigint | null,
     public readonly createdAt: Date,
     public readonly updatedAt: Date,
     public readonly createdBy: bigint | null,
@@ -68,5 +74,6 @@ export interface UpdateCustomerProps {
   creditLimit?: string;
   paymentTerms?: string | null;
   status?: CustomerStatus;
+  priceListId?: bigint | null;
   updatedBy?: bigint | null;
 }

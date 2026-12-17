@@ -5,6 +5,7 @@
 // file is for the future Presentation layer to import.
 import { PrismaInventoryRepository } from "../repository/inventory.repository";
 import { PrismaTransactionRunner } from "../repository/prisma-transaction-runner";
+import { IInventoryProductPricingContract, getProductPricingFacts } from "./get-product-pricing-facts.service";
 
 export function createInventoryDependencies() {
   return {
@@ -15,3 +16,11 @@ export function createInventoryDependencies() {
 
 /** The shape every Presentation-layer controller in this module depends on — real deps here, fakes in tests (Ch.10.6). */
 export type InventoryDependencies = ReturnType<typeof createInventoryDependencies>;
+
+/** Factory for Inventory's published Product pricing contract (ADR-005 §2/§5) — re-exported by `module.manifest.ts` for consumer composition roots; wired to this module's own repository here, the only place permitted to construct it (Ch.10.4). */
+export function createInventoryProductPricingContract(): IInventoryProductPricingContract {
+  const repository = new PrismaInventoryRepository();
+  return {
+    getProductPricingFacts: (tenantId, productUuid) => getProductPricingFacts({ tenantId, productUuid }, { repository }),
+  };
+}

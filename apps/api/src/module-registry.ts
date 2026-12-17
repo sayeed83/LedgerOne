@@ -35,6 +35,33 @@ import { createDefaultInventoryRouter } from "./shared/inventory";
 import { createDefaultSalesRouter } from "./shared/sales";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
+import { ModuleManifest } from "./common/types/module-manifest.interface";
+import { authenticationManifest } from "./shared/authentication/module.manifest";
+import { organizationManifest } from "./shared/organization/module.manifest";
+import { userManagementManifest } from "./shared/user-management/module.manifest";
+import { authorizationManifest } from "./shared/authorization/module.manifest";
+import { inventoryManifest } from "./shared/inventory/module.manifest";
+import { salesManifest } from "./shared/sales/module.manifest";
+
+/**
+ * Explicit catalog of the live modules' manifests (PROJECT_DIRECTORY.md
+ * "aggregates every module's module.manifest.ts into one catalog";
+ * 03_ARCHITECTURE.md Ch.6.7) — maintained by hand alongside the router
+ * mounts below, never discovered by filesystem scanning (ADR-009 §3). Read by
+ * the platform permissions seed to register each module's declared
+ * permissions. Router mounting is not driven by this catalog yet.
+ *
+ * Accounting is mounted below but has no `module.manifest.ts` yet, so it
+ * cannot be listed; it declares no permissions.
+ */
+export const MODULE_MANIFESTS: readonly ModuleManifest[] = [
+  authenticationManifest,
+  organizationManifest,
+  userManagementManifest,
+  authorizationManifest,
+  inventoryManifest,
+  salesManifest,
+];
 
 export function registerModules(app: Express): void {
   app.use("/api/v1/auth", createDefaultAuthenticationRouter());

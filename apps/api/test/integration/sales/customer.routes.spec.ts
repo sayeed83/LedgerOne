@@ -39,7 +39,15 @@ import express from "express";
 import request from "supertest";
 import { createSalesRouter } from "../../../src/shared/sales";
 import { SalesDependencies } from "../../../src/shared/sales/business/sales.composition";
-import { buildCustomer, createFakeSalesRepository } from "../../../src/shared/sales/business/test-support/fixtures";
+import {
+  buildCustomer,
+  createFakeClock,
+  createFakeAuthorizationPermissionCheckContract,
+  createFakeInventoryProductPricingContract,
+  createFakeOrganizationCompanyTimeZoneContract,
+  createFakeSalesRepository,
+  createFakeTransactionRunner,
+} from "../../../src/shared/sales/business/test-support/fixtures";
 
 function buildApp(deps: SalesDependencies) {
   const app = express();
@@ -49,7 +57,14 @@ function buildApp(deps: SalesDependencies) {
 }
 
 function buildDeps(): SalesDependencies {
-  return { repository: createFakeSalesRepository() };
+  return {
+    repository: createFakeSalesRepository(),
+    transactionRunner: createFakeTransactionRunner(),
+    clock: createFakeClock(),
+    inventoryProductPricing: createFakeInventoryProductPricingContract(),
+    organizationCompanyTimeZone: createFakeOrganizationCompanyTimeZoneContract(),
+    authorizationPermissionCheck: createFakeAuthorizationPermissionCheckContract(),
+  };
 }
 
 const TENANT_HEADER = "1";

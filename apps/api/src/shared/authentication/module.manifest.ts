@@ -12,6 +12,8 @@ import { ModuleManifest } from "../../common/types/module-manifest.interface";
 export const authenticationManifest: ModuleManifest = {
   name: "Authentication",
   description: "Issues and verifies session credentials (password + MFA login, JWT access/refresh tokens, password reset).",
+  // No permission keys defined for this module yet (ADR-009 §1).
+  permissions: [],
   publishes: {
     contracts: [],
     events: [],

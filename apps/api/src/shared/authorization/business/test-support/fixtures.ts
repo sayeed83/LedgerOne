@@ -85,6 +85,7 @@ export function createFakeAuthorizationRepository(): jest.Mocked<IAuthorizationR
     updateRole: jest.fn(),
     retireRole: jest.fn(),
     findPermissionByKey: jest.fn(),
+    createPermission: jest.fn(),
     listPermissions: jest.fn(),
     listPermissionsByModule: jest.fn(),
     assignPermissionToRole: jest.fn(),

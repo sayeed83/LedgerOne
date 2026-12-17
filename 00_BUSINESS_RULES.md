@@ -5140,7 +5140,7 @@ Automated credit-scoring integration (informing Credit Limit recommendations fro
 
 ## 46.1 Business Definition
 
-A **Price List** defines the selling price for each Product (Ch.34), optionally varying by Customer segment, quantity break, or currency — the pricing reference every Quotation and Sales Order draws from by default.
+A **Price List** defines a Company's selling price for each Product (Ch.34), optionally varying by quantity break, in the single Currency (Ch.7) defined for that Price List — the pricing reference every Quotation and Sales Order draws from by default. Differentiated pricing for different groups of Customers (e.g., wholesale vs. retail), or in different currencies, is achieved by maintaining separate Price Lists and assigning each Customer directly to the appropriate one (Ch.45.3). "Wholesale", "retail" and similar terms are business descriptions of the Customers sharing a Price List — Chapter 46 defines no separate Customer Segment entity.
 
 ## 46.2 Purpose
 
@@ -5148,53 +5148,71 @@ Price Lists let a business maintain consistent, controlled pricing across many C
 
 ## 46.3 Responsibilities
 
-Owns: the Product-to-price mapping, effective date range, and optional quantity-break tiers.
+Owns: the Price List's name, Currency (Ch.7) and owning Company (Ch.2), and its Price List Lines. Each Price List Line owns one Product's unit price, the minimum quantity from which that price applies (its quantity-break tier, PRC-003), and that line's own effective date range. A Price List itself carries no effective date range.
 
 ## 46.4 Scope
 
-In scope: default price definition. Out of scope: transaction-specific price overrides (a Sales Order, Ch.48, may still override within Permission-controlled limits).
+In scope: default price definition. Out of scope: transaction-specific price overrides (a Sales Order, Ch.48, may still override within Permission-controlled limits); any Customer Segment entity (§46.1); pricing for Products without a base Unit (Ch.36), which cannot be referenced by a Price List Line (PRC-003); and retirement or deactivation of a whole Price List, which this chapter does not define.
 
 ## 46.5 Business Lifecycle
 
-Price Lists are versioned by effective date — a new Price List version supersedes the prior one from its effective date forward, with historical versions retained for reference on past transactions.
+Price Lists are versioned by effective date at the line level. A Price List is a single, long-lived record; its applicable "version" on any date is the set of its Price List Lines whose effective date range contains that date — there is no separate Price List Version record. A price change is made by ending the existing effective line and adding a replacement line effective from the change date: the replacement supersedes the prior line from its effective date forward, and the prior line is retained for reference on past transactions (PRC-007).
+
+Effective date ranges are date-only: the start date is inclusive; the end date, when present, is inclusive; an absent end date means the line is open-ended. Gaps between effective date ranges are permitted — on a date no line covers, the Price List provides no default price for that Product (PRC-002).
+
+Price history is never rewritten: every change takes effect forward from the current date, never backdated — a new line cannot start, and an effective line's end date cannot be moved, earlier than the current date, and an ended line cannot be reopened (PRC-007).
+
+Chapter 46 defines no Price List state machine: a Price List carries no lifecycle status, and approval of Price List changes is governed by §46.13.
 
 ## 46.6 Business Workflow
 
 ```mermaid
 flowchart TD
-    A["Price List created with Product-price mappings"] --> B["Effective date range set"]
-    B --> C["Price List assigned to Customer segment(s) (Ch.45)"]
-    C --> D["Quotation/Sales Order (Ch.47-48) defaults to assigned Price List pricing"]
+    A["Price List created for a Company — name and Currency"] --> B["Price List Lines added — Product, price, minimum quantity, effective date range"]
+    B --> C["Price List assigned directly to Customer(s) of the same Company (Ch.45.3)"]
+    C --> D["Quotation/Sales Order (Ch.47-48) defaults to the price resolved from the assigned Price List (PRC-002)"]
+    B --> E["Price change: existing line ended, replacement line added (§46.5)"]
 ```
 
 ## 46.7 Business Rules
 
 | Rule ID | Rule |
 |---|---|
-| PRC-001 | A Product's price on a given Price List is defined for a specific effective date range — overlapping effective ranges for the same Product on the same Price List are not permitted. |
-| PRC-002 | A Sales transaction always uses the price effective on its transaction date from the Customer's assigned Price List, unless a Permission-controlled manual override is applied. |
-| PRC-003 | Quantity-break pricing (e.g., a lower unit price above a threshold quantity) must resolve to exactly one applicable price for any given order quantity — no ambiguous overlapping tiers. |
+| PRC-001 | A Price List may contain more than one line for the same Product — each line is one quantity-break tier, identified by its minimum quantity (PRC-003). Two lines for the same Product on the same Price List with the same minimum quantity must not have overlapping effective date ranges. Lines with different minimum quantities are independent tiers and may have independent effective date ranges. |
+| PRC-002 | A Sales transaction line's default price comes from the Customer's assigned Price List: among that Price List's lines for the transaction line's Product that are effective on the transaction date, the line with the greatest minimum quantity less than or equal to the transaction line's quantity (PRC-003). If the Customer has no assigned Price List, or no line meets these conditions, no default price is supplied — the transaction may then use a manual price only where the applicable Permission allows it. A resolved default price may likewise be replaced only by a Permission-controlled manual override (§46.12). |
+| PRC-003 | A Price List Line may reference only a Product that has a base Unit (Ch.36, UNT-001); a Product without a base Unit (e.g., a Non-Stocked Product, Ch.34) cannot be priced on a Price List, since its quantity tiers would be undefined. Quantity-break pricing is represented by multiple Price List Lines for the same Product, each with its own minimum quantity, expressed in the Product's base Unit and starting at 1; a transaction line entered in an alternate Unit is compared in base-Unit terms (UNT-002). A tier applies from its minimum quantity up to, but not including, the next-higher minimum quantity among that Product's lines effective on the same date; the highest such tier is open-ended. Because PRC-001 prevents two lines for the same Product with the same minimum quantity from being effective on the same date, any quantity resolves to at most one applicable price — no ambiguous overlapping tiers. A quantity below the lowest minimum quantity effective on that date has no applicable line (PRC-002). |
+| PRC-004 | Every Price List belongs to exactly one Company (Ch.2). A Price List may be assigned only to Customers of the same Company (CUS-001), and its lines may reference only Products available to that Company (CMP-004). Price Lists are not Organization-wide shared master data. |
+| PRC-005 | A Customer is assigned zero or one Price List (Ch.45.10); many Customers may share the same Price List. |
+| PRC-006 | A Price List's Currency (Ch.7) cannot be changed once the Price List has at least one line. |
+| PRC-007 | Price history is never rewritten, and no backdating exception exists. (a) A new Price List Line's start date may not be earlier than the current date. (b) A line whose start date is after the current date may be edited or deleted; an edited start date likewise may not be earlier than the current date. (c) Once a line's start date has been reached, its Product, price, minimum quantity and start date cannot be changed and the line cannot be deleted; its end date may be set or changed only to a date not earlier than the current date. (d) A line whose end date is earlier than the current date has ended and cannot be changed — in particular, it cannot be reopened by moving its end date forward. A price change or correction ends the existing line no earlier than the current date and adds a replacement line starting no earlier than the current date (§46.5). "Current date" is the current date in the Company's Time Zone (Ch.8, TZ-002). |
 
 ## 46.8 Validation Rules
 
-Price must be a non-negative amount in the Price List's defined Currency (Ch.7).
+Price List name is required and must be unique within its Company; a Price List has no separate code. Currency (Ch.7) is required. Price must be a non-negative amount in the Price List's defined Currency. A line's Product must have a base Unit (PRC-003). Minimum quantity must be at least 1. A line's end date, when present, must not be earlier than its start date. Start and end dates are further constrained against the current date by PRC-007.
 
 ## 46.9 Dependencies
 
-Depends on: Product (Ch.34), Currency (Ch.7). Depended upon by: Customer (Ch.45), Quotation (Ch.47), Sales Order (Ch.48).
+Depends on: Company (Ch.2), Product (Ch.34), Units (Ch.36), Currency (Ch.7), Time Zone (Ch.8). Depended upon by: Customer (Ch.45), Quotation (Ch.47), Sales Order (Ch.48).
+
+The Customer record already implemented for Chapter 45 does not yet carry its Price List assignment (Ch.45.3). Implementing this chapter therefore requires an explicit, separately approved change to the completed Customer module, adding an optional (nullable) Price List reference to Customer (PRC-005).
 
 ## 46.10 Relationships
 
 ```mermaid
 erDiagram
+    COMPANY ||--o{ PRICE_LIST : "owns"
     PRICE_LIST ||--o{ PRICE_LIST_LINE : "consists of"
     PRICE_LIST_LINE }o--|| PRODUCT : "prices"
     CUSTOMER }o--o| PRICE_LIST : "assigned"
 ```
 
+There is no Price List Version, quantity-tier, or Customer Segment entity: a Price List's version on a date is its lines effective on that date (§46.5), and quantity tiers are lines distinguished by minimum quantity (PRC-003).
+
 ## 46.11 Examples
 
-The "Wholesale" Price List prices "Steel Bolt M8x40" at $0.08/piece for 1-999 units and $0.06/piece for 1,000+ units, effective from January 1, 2027.
+"Acme Manufacturing Ltd."'s "Wholesale" Price List holds two lines for "Steel Bolt M8x40" (base Unit: Pieces), both effective from January 1, 2027 with no end date: minimum quantity 1 at $0.08/piece, and minimum quantity 1,000 at $0.06/piece. A Sales Order line dated on or after January 1, 2027 for 500 pieces resolves to $0.08; for 1,000 or 5,000 pieces, to $0.06.
+
+To change the 1,000+ price from April 1, 2027 — a change made on or before March 31, 2027, since no line may be backdated (PRC-007) — the minimum-quantity-1,000 line is ended on March 31, 2027 and a replacement line (minimum quantity 1,000, new price) is added effective April 1, 2027. The original line is retained, so Sales Orders dated before April 1 still trace to $0.06.
 
 ## 46.12 Exceptions
 
@@ -5202,7 +5220,9 @@ A specific Customer may receive a manually negotiated, one-off price on a specif
 
 ## 46.13 Approval Rules
 
-Creating or modifying a Price List requires Sales Manager approval; manual price overrides on individual transactions require the Permission and approval defined in Chapter 13.
+Creating or modifying a Price List or its lines requires Sales Manager approval through the Approval Workflow (Ch.13); manual price overrides on individual transactions require the Permission and approval defined in Chapter 13.
+
+Until Chapter 13 is implemented, Price List approval is deferred: creating and modifying Price Lists and Price List Lines is instead controlled by dedicated Permissions (§46.18) and fully audited (§46.17). This interim arrangement is recorded in ADR-004 (`engineering/architecture-decisions/ADR-004.md`).
 
 ## 46.14 Accounting Impact
 
@@ -5214,15 +5234,15 @@ None directly.
 
 ## 46.16 Reporting Impact
 
-Price realization analysis (actual invoiced price vs. Price List price) is a standard sales-performance report.
+Price realization analysis (actual invoiced price vs. the Price List price resolved for the transaction's date and quantity, PRC-002) is a standard sales-performance report — one reason superseded lines are retained rather than altered, and pricing for past dates is never rewritten through backdating (PRC-007).
 
 ## 46.17 Audit Requirements
 
-Price List changes and manual overrides are audited (Ch.85), given their revenue impact.
+Price List changes — creating a Price List, adding lines, editing or deleting future-dated lines, and setting or changing an effective line's end date — and manual overrides are audited (Ch.85), given their revenue impact.
 
 ## 46.18 Security Considerations
 
-Manual price-override Permission is deliberately more restricted than standard Sales Order creation Permission.
+Manual price-override Permission is deliberately more restricted than standard Sales Order creation Permission. Maintaining Price Lists and Price List Lines requires dedicated Permissions, distinct from Sales transaction Permissions.
 
 ## 46.19 Best Practices
 
@@ -5233,7 +5253,10 @@ Review Price Lists periodically against actual cost (Ch.43) to ensure margins re
 | Mistake | Why It's Wrong | Correct Approach |
 |---|---|---|
 | Allowing routine manual price overrides without approval tracking | Erodes pricing control and margin visibility | Require approval and audit for every override (Ch.13, Ch.85) |
-| Creating overlapping effective date ranges for the same Product | Violates PRC-001, creating pricing ambiguity | Ensure date ranges are contiguous and non-overlapping |
+| Creating overlapping effective date ranges for the same Product and minimum quantity | Violates PRC-001, creating pricing ambiguity | Ensure ranges for the same Product and minimum quantity do not overlap; gaps are permitted but leave no default price on the uncovered dates (§46.5) |
+| Editing the price of an effective line to apply a price change | Violates PRC-007 and loses the price past transactions were resolved against | End the existing line and add a replacement line (§46.5) |
+| Backdating a line's start or end date, or reopening an ended line, to correct past pricing | Violates PRC-007 by rewriting historical pricing | Make the change effective no earlier than the current date (§46.5) |
+| Adding a Price List Line for a Product without a base Unit | Violates PRC-003 — its quantity tiers are undefined | Price List Lines reference only Products with a base Unit (Ch.36) |
 
 ## 46.21 Future Expansion
 
@@ -5242,6 +5265,8 @@ Dynamic, demand-based pricing integration is a plausible future extension for Or
 ---
 
 *Chapter 46 approved (proceeding without pause per instruction).*
+
+*Chapter 46 amended 2026-10-01 — line-level effective-date versioning, quantity tiers, price resolution, Company ownership, identity, interim approval and line mutability clarified per the Chapter 46 readiness review (ADR-004); base-Unit requirement for priced Products and no-backdating rule added.*
 
 ---
 
