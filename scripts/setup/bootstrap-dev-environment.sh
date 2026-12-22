@@ -7,14 +7,13 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-echo "==> Installing workspace dependencies"
-npm install
+echo "==> Installing API and Web dependencies"
+(cd "$ROOT_DIR/api" && npm install)
+(cd "$ROOT_DIR/web" && npm install)
 
-if [ ! -f .env ]; then
-  echo "==> Creating .env from .env.example"
-  cp .env.example .env
-else
-  echo "==> .env already exists, skipping"
+if [ ! -f "$ROOT_DIR/api/.env" ] && [ -f "$ROOT_DIR/api/.env.example" ]; then
+  echo "==> Creating api/.env from api/.env.example"
+  cp "$ROOT_DIR/api/.env.example" "$ROOT_DIR/api/.env"
 fi
 
 echo "==> Starting MySQL, Redis, and MinIO (docker/docker-compose.dev.yml)"
@@ -26,7 +25,7 @@ until [ "$(docker compose -f docker/docker-compose.dev.yml ps -q mysql | xargs d
 done
 
 echo "==> Applying database migrations"
-bash "$ROOT_DIR/scripts/db/migrate.sh"
+bash "$ROOT_DIR/api/scripts/db/migrate.sh"
 
 echo "==> Development environment ready."
-echo "    Run 'npm run dev:api' and 'npm run dev:web' in separate terminals to start the apps."
+echo "    Run 'cd api && npm run dev' and 'cd web && npm run dev' in separate terminals to start the apps."

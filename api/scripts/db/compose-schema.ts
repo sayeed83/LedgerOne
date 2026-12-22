@@ -1,11 +1,11 @@
 // Composes the per-module Prisma schema files under
-// apps/api/src/database/schema/ (06_DATABASE_STANDARDS.md) into a single
+// src/database/schema/ (06_DATABASE_STANDARDS.md) into a single
 // generated schema Prisma's CLI can consume. `base.prisma` (datasource +
 // generator + shared base fields) always comes first; the remaining module
 // files are concatenated in alphabetical order so the composed output is
 // deterministic across runs.
 //
-// Written directly into apps/api/src/database/ (sibling to migrations/,
+// Written directly into src/database/ (sibling to migrations/,
 // 04_FOLDER_STRUCTURE.md Ch.11.3) — not into database/generated/ — so
 // Prisma Migrate's implicit migrations directory (always the sibling of
 // whatever --schema path it's given) resolves to the real, tracked
@@ -15,8 +15,8 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from "fs";
 import { join } from "path";
 
-const SCHEMA_DIR = join(__dirname, "../../apps/api/src/database/schema");
-const OUTPUT_DIR = join(__dirname, "../../apps/api/src/database");
+const SCHEMA_DIR = join(__dirname, "../../src/database/schema");
+const OUTPUT_DIR = join(__dirname, "../../src/database");
 const OUTPUT_FILE = join(OUTPUT_DIR, "schema.prisma");
 const BASE_FILE = "base.prisma";
 
@@ -29,7 +29,7 @@ function composeSchema(): string {
 
   const header =
     "// GENERATED FILE — do not edit directly.\n" +
-    "// Composed by scripts/db/compose-schema.ts from apps/api/src/database/schema/*.prisma\n\n";
+    "// Composed by scripts/db/compose-schema.ts from src/database/schema/*.prisma\n\n";
 
   const body = ordered
     .map((file) => {

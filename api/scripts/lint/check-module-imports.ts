@@ -11,7 +11,7 @@ import { readdirSync, readFileSync, statSync } from "fs";
 import { join, relative, dirname, resolve as resolvePath } from "path";
 import * as ts from "typescript";
 
-const API_SRC = resolvePath(__dirname, "../../apps/api/src");
+const API_SRC = resolvePath(__dirname, "../../src");
 const MODULE_ROOTS = [join(API_SRC, "modules"), join(API_SRC, "shared")];
 const COMMON_DIR = join(API_SRC, "common");
 const PUBLISHED_ENTRY_FILES = ["module.manifest", "index"];

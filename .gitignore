@@ -22,8 +22,8 @@ npm-debug.log*
 coverage/
 
 # Prisma
-apps/api/src/database/generated/
-apps/api/src/database/schema.prisma
+api/src/database/generated/
+api/src/database/schema.prisma
 
 # IDE
 .vscode/*

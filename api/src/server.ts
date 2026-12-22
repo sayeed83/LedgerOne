@@ -5,6 +5,7 @@
 // invoked when this file is actually run (`npm run dev`/`start`), not when
 // it's imported.
 import { config as loadEnv } from "dotenv";
+import { existsSync } from "fs";
 import { resolve } from "path";
 import express, { Express, Request, Response } from "express";
 import helmet from "helmet";
@@ -17,14 +18,16 @@ import { loggingMiddleware } from "./common/middleware/logging.middleware";
 import { errorHandlerMiddleware } from "./common/middleware/error-handler.middleware";
 import { logger } from "./common/logging/logger.config";
 
-// The repo's single, shared `.env` lives at the monorepo root, not per-app
-// (matching scripts/db/migrate.sh's `source "$ROOT_DIR/.env"` convention) —
-// `dotenv`'s cwd-relative default wouldn't find it when this app runs from
-// its own working directory. Path assumes running from source (`tsx`/
-// ts-jest, i.e. `npm run dev`/tests) — real deployments never read this
-// file at all, per its own header comment (env vars are injected directly
-// by AWS Secrets Manager/ECS there).
-loadEnv({ path: resolve(__dirname, "../../../.env") });
+// Load `.env` from the `api` project root (supports cwd, `src/server.ts`,
+// and compiled `dist/src/server.js`). Real deployments inject env vars directly.
+const envPath = [
+  resolve(process.cwd(), ".env"),
+  resolve(__dirname, "../.env"),
+  resolve(__dirname, "../../.env"),
+].find((candidate) => existsSync(candidate));
+if (envPath) {
+  loadEnv({ path: envPath });
+}
 
 export function createApp(): Express {
   const app = express();

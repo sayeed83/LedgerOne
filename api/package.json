@@ -3,17 +3,23 @@
   "version": "1.0.0",
   "private": true,
   "description": "LedgerOne backend API (Express.js, Prisma, MySQL)",
-  "main": "dist/server.js",
+  "main": "dist/src/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "lint": "npm run lint:boundaries && npm run lint:imports",
+    "lint:boundaries": "tsx scripts/lint/check-layer-boundaries.ts",
+    "lint:imports": "tsx scripts/lint/check-module-imports.ts",
+    "db:compose-schema": "tsx scripts/db/compose-schema.ts",
+    "db:generate": "npm run db:compose-schema && prisma generate --schema src/database/schema.prisma",
+    "db:migrate": "npm run db:compose-schema && prisma migrate deploy --schema src/database/schema.prisma",
+    "db:migrate:dev": "npm run db:compose-schema && prisma migrate dev --schema src/database/schema.prisma",
+    "db:seed": "tsx scripts/db/run-seeds.ts"
   },
   "dependencies": {
-    "@ledgerone/shared-types": "*",
-    "@ledgerone/shared-utils": "*",
     "@prisma/client": "^5.18.0",
     "argon2": "^0.41.1",
     "compression": "^1.7.4",
