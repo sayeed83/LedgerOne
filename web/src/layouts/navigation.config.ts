@@ -57,6 +57,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { label: "Batches", href: "/inventory/batches", icon: CalendarIcon, group: "Inventory" },
   { label: "Reorder Levels", href: "/inventory/reorder-levels", icon: FilterIcon, group: "Inventory" },
   { label: "Customers", href: "/customers", icon: UsersIcon, group: "Sales" },
+  { label: "Price Lists", href: "/price-lists", icon: CoinsIcon, group: "Sales" },
 ];
 
 // One icon per group header — deliberately distinct from any single item's
@@ -270,6 +271,11 @@ export function getBreadcrumbTrail(pathname: string): BreadcrumbItem[] {
   // (resource-named, not `/api/v1/sales`), so this route is top-level too.
   if (pathname.startsWith("/customers/")) {
     trail.push({ label: "Customers", href: "/customers" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/price-lists/")) {
+    trail.push({ label: "Price Lists", href: "/price-lists" });
     trail.push({ label: "Details", href: pathname });
   }
 

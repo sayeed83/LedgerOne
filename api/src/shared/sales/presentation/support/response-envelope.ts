@@ -19,3 +19,8 @@ export function sendError(
 ): void {
   res.status(status).json({ error: { code, message, ...(details ? { details } : {}) } });
 }
+
+/** `204 No Content` (07_REST_API_STANDARDS.md HTTP-005) — used by `DELETE /api/v1/price-lists/:priceListUuid/lines/:lineUuid`, mirroring Authorization's own `sendNoContent`. */
+export function sendNoContent(res: Response): void {
+  res.status(204).end();
+}

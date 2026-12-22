@@ -32,7 +32,7 @@ import { createDefaultUserManagementRouter } from "./shared/user-management";
 import { createDefaultAuthorizationRouter } from "./shared/authorization";
 import { createDefaultAccountingRouter } from "./shared/accounting";
 import { createDefaultInventoryRouter } from "./shared/inventory";
-import { createDefaultSalesRouter } from "./shared/sales";
+import { createDefaultSalesRouter, createDefaultPriceListRouter } from "./shared/sales";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
 import { ModuleManifest } from "./common/types/module-manifest.interface";
@@ -101,12 +101,20 @@ export function registerModules(app: Express): void {
     createDefaultInventoryRouter(),
   );
 
-  // Resource-named mount (`/api/v1/customers`), not module-named
-  // (`/api/v1/sales`) — see shared/sales/index.ts's own header comment.
+  // Resource-named mounts (`/api/v1/customers`, `/api/v1/price-lists`), not
+  // module-named (`/api/v1/sales`) — see shared/sales/index.ts's own header
+  // comment.
   app.use(
     "/api/v1/customers",
     jwtAuthMiddleware,
     createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
     createDefaultSalesRouter(),
+  );
+
+  app.use(
+    "/api/v1/price-lists",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPriceListRouter(),
   );
 }

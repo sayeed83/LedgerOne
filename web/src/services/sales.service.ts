@@ -1,7 +1,18 @@
 import type {
+  AddPriceListLineRequestDto,
+  AssignCustomerPriceListRequestDto,
   CreateCustomerRequestDto,
+  CreatePriceListRequestDto,
   CustomerResponseDto,
+  PriceListLineResponseDto,
+  PriceListResponseDto,
+  ReplacePriceListLinePriceRequestDto,
+  ReplacePriceListLinePriceResponseDto,
+  ResolvePriceListPriceQueryDto,
+  SetPriceListLineEndDateRequestDto,
   UpdateCustomerRequestDto,
+  UpdatePriceListLineRequestDto,
+  UpdatePriceListRequestDto,
 } from "@ledgerone/shared-types";
 import { apiClient } from "./api-client";
 
@@ -50,5 +61,115 @@ export async function updateCustomer(
   payload: UpdateCustomerRequestDto,
 ): Promise<CustomerResponseDto> {
   const response = await apiClient.put<Envelope<CustomerResponseDto>>(`/customers/${customerUuid}`, payload);
+  return response.data.data;
+}
+
+export async function assignCustomerPriceList(
+  customerUuid: string,
+  payload: AssignCustomerPriceListRequestDto,
+): Promise<CustomerResponseDto> {
+  const response = await apiClient.put<Envelope<CustomerResponseDto>>(
+    `/customers/${customerUuid}/price-list`,
+    payload,
+  );
+  return response.data.data;
+}
+
+// --- Price Lists --- (resource-named mount at `/api/v1/price-lists`)
+
+export async function listPriceListsByCompany(companyUuid: string): Promise<PriceListResponseDto[]> {
+  const response = await apiClient.get<Envelope<PriceListResponseDto[]>>("/price-lists", {
+    params: { companyUuid },
+  });
+  return response.data.data;
+}
+
+export async function getPriceList(priceListUuid: string): Promise<PriceListResponseDto> {
+  const response = await apiClient.get<Envelope<PriceListResponseDto>>(`/price-lists/${priceListUuid}`);
+  return response.data.data;
+}
+
+export async function createPriceList(payload: CreatePriceListRequestDto): Promise<PriceListResponseDto> {
+  const response = await apiClient.post<Envelope<PriceListResponseDto>>("/price-lists", payload);
+  return response.data.data;
+}
+
+export async function updatePriceList(
+  priceListUuid: string,
+  payload: UpdatePriceListRequestDto,
+): Promise<PriceListResponseDto> {
+  const response = await apiClient.put<Envelope<PriceListResponseDto>>(`/price-lists/${priceListUuid}`, payload);
+  return response.data.data;
+}
+
+export async function listPriceListLines(
+  priceListUuid: string,
+  productUuid?: string,
+): Promise<PriceListLineResponseDto[]> {
+  const response = await apiClient.get<Envelope<PriceListLineResponseDto[]>>(`/price-lists/${priceListUuid}/lines`, {
+    params: productUuid ? { productUuid } : undefined,
+  });
+  return response.data.data;
+}
+
+export async function addPriceListLine(
+  priceListUuid: string,
+  payload: AddPriceListLineRequestDto,
+): Promise<PriceListLineResponseDto> {
+  const response = await apiClient.post<Envelope<PriceListLineResponseDto>>(
+    `/price-lists/${priceListUuid}/lines`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function updatePriceListLine(
+  priceListUuid: string,
+  lineUuid: string,
+  payload: UpdatePriceListLineRequestDto,
+): Promise<PriceListLineResponseDto> {
+  const response = await apiClient.put<Envelope<PriceListLineResponseDto>>(
+    `/price-lists/${priceListUuid}/lines/${lineUuid}`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function removePriceListLine(priceListUuid: string, lineUuid: string): Promise<void> {
+  await apiClient.delete(`/price-lists/${priceListUuid}/lines/${lineUuid}`);
+}
+
+export async function setPriceListLineEndDate(
+  priceListUuid: string,
+  lineUuid: string,
+  payload: SetPriceListLineEndDateRequestDto,
+): Promise<PriceListLineResponseDto> {
+  const response = await apiClient.put<Envelope<PriceListLineResponseDto>>(
+    `/price-lists/${priceListUuid}/lines/${lineUuid}/end-date`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function replacePriceListLinePrice(
+  priceListUuid: string,
+  lineUuid: string,
+  payload: ReplacePriceListLinePriceRequestDto,
+): Promise<ReplacePriceListLinePriceResponseDto> {
+  const response = await apiClient.post<Envelope<ReplacePriceListLinePriceResponseDto>>(
+    `/price-lists/${priceListUuid}/lines/${lineUuid}/replace`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function resolvePriceListPrice(
+  priceListUuid: string,
+  query: ResolvePriceListPriceQueryDto,
+): Promise<PriceListLineResponseDto | null> {
+  const response = await apiClient.get<Envelope<PriceListLineResponseDto | null>>(
+    `/price-lists/${priceListUuid}/resolve`,
+    { params: query },
+  );
   return response.data.data;
 }
