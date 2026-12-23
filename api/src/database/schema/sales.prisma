@@ -66,6 +66,12 @@ model Customer {
   /// Real, in-module RESTRICT FK to this module's own Price List (00_BUSINESS_RULES.md Ch.46.9, PRC-005) — nullable: a Customer is assigned zero or one Price List. Added by the Price List (Ch.46) milestone as an explicitly approved extension of this already-shipped table. Same-Company assignment (PRC-004) is a Business-layer concern, not a DB constraint.
   priceListId BigInt?    @db.UnsignedBigInt @map("price_list_id")
   priceList   PriceList? @relation(fields: [priceListId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  quotations  Quotation[]
+  salesOrders SalesOrder[]
+  invoices     Invoice[]
+  creditNotes  CreditNote[]
+  salesReturns SalesReturn[]
+  collections  Collection[]
 
   createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
   updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
@@ -193,4 +199,632 @@ model PriceListLine {
   // PRC-002/PRC-003 price resolution and PRC-001 overlap validation: lines for one Product on one Price List, by effective start (IDX-002 tenant-leading, IDX-004 equality before range).
   @@index([tenantId, priceListId, productUuid, effectiveStartDate], map: "idx_price_list_lines_tenant_list_product_start")
   @@map("price_list_lines")
+}
+
+/// Quotation lifecycle (00_BUSINESS_RULES.md Ch.47.5, ADR-010).
+/// `CONVERTED` is included now so schema stays stable when Chapter 48
+/// (Sales Order) adds the Accepted -> Converted transition.
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+/// Formal, non-binding offer to sell Products to a Customer for a defined
+/// validity period (00_BUSINESS_RULES.md Ch.47, ADR-010). Zero inventory or
+/// accounting impact (QUO-003). Tenant-owned (MT-001) and Company-owned
+/// (`companyUuid`, FK-002).
+model Quotation {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  /// Cross-module reference to Organization's `companies.uuid` (FK-002).
+  companyUuid String @db.Char(36) @map("company_uuid")
+
+  /// Real, in-module RESTRICT FK to `customers.id` (Ch.47.10).
+  customerId BigInt   @db.UnsignedBigInt @map("customer_id")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Never-reused per-Company Quotation identifier (ADR-010 §1).
+  quotationNumber String @db.VarChar(50) @map("quotation_number")
+
+  /// Cross-module reference to Accounting's `currencies.uuid` (FK-002).
+  currencyUuid String @db.Char(36) @map("currency_uuid")
+
+  /// Calendar dates stored as UTC midnight (ADR-005 §6).
+  quotationDate DateTime @db.DateTime(3) @map("quotation_date")
+  validUntil    DateTime @db.DateTime(3) @map("valid_until")
+
+  status QuotationStatus @default(DRAFT) @map("status")
+
+  /// Revision tracking (Ch.47.12, ADR-010 §4).
+  revisionNumber      Int        @default(1) @map("revision_number")
+  previousQuotationId BigInt?    @db.UnsignedBigInt @map("previous_quotation_id")
+  previousQuotation   Quotation? @relation("QuotationRevision", fields: [previousQuotationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  revisions           Quotation[] @relation("QuotationRevision")
+
+  notes String? @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines      QuotationLine[]
+  salesOrder SalesOrder?
+
+  @@unique([tenantId, companyUuid, quotationNumber], map: "uq_quotations_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_quotations_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_quotations_tenant_company_status")
+  @@index([customerId], map: "idx_quotations_customer_id")
+  @@index([previousQuotationId], map: "idx_quotations_previous_id")
+  @@map("quotations")
+}
+
+/// Quoted Product line on a Quotation (00_BUSINESS_RULES.md Ch.47.3, ADR-010 §2).
+model QuotationLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  quotationId BigInt    @db.UnsignedBigInt @map("quotation_id")
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Cross-module reference to Inventory's `products.uuid` (FK-002).
+  productUuid String @db.Char(36) @map("product_uuid")
+
+  /// Optional reference to the Price List used to price this line (FK-002, ADR-010 §3).
+  priceListUuid String? @db.Char(36) @map("price_list_uuid")
+
+  /// Ordered quantity in the Product's base Unit (DECIMAL(18,6) matches PriceListLine).
+  quantity Decimal @db.Decimal(18, 6) @map("quantity")
+
+  /// Quoted unit price (DECIMAL(20,4) matches PriceListLine.price).
+  unitPrice Decimal @db.Decimal(20, 4) @map("unit_price")
+
+  /// True when unit price is manually entered/negotiated rather than resolved from a Price List.
+  isManualPrice Boolean @default(false) @map("is_manual_price")
+
+  description String? @db.VarChar(255) @map("description")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([quotationId], map: "idx_quotation_lines_quotation_id")
+  @@index([tenantId, quotationId], map: "idx_quotation_lines_tenant_quotation")
+  @@map("quotation_lines")
+}
+
+/// Sales Order lifecycle (00_BUSINESS_RULES.md Ch.48.5, ADR-011).
+enum SalesOrderStatus {
+  DRAFT
+  CONFIRMED
+  PARTIALLY_DELIVERED
+  DELIVERED
+  INVOICED
+  CLOSED
+  CANCELLED
+}
+
+/// Customer's confirmed commitment to purchase Products (00_BUSINESS_RULES.md
+/// Ch.48, ADR-011). Drives Stock reservation (SO-001/SO-004); zero accounting
+/// impact at confirmation (§48.14).
+model SalesOrder {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  /// Cross-module reference to Organization's `companies.uuid` (FK-002).
+  companyUuid String @db.Char(36) @map("company_uuid")
+
+  /// Real, in-module RESTRICT FK to `customers.id` (Ch.48.10).
+  customerId BigInt   @db.UnsignedBigInt @map("customer_id")
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Optional unique link to source Accepted Quotation (Ch.47 QUO-002, ADR-011 §2).
+  quotationId BigInt?    @unique(map: "uq_sales_orders_quotation_id") @db.UnsignedBigInt @map("quotation_id")
+  quotation   Quotation? @relation(fields: [quotationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Never-reused per-Company Sales Order identifier (ADR-011 §2).
+  orderNumber String @db.VarChar(50) @map("order_number")
+
+  /// Cross-module reference to Accounting's `currencies.uuid` (FK-002).
+  currencyUuid String @db.Char(36) @map("currency_uuid")
+
+  /// Calendar dates stored as UTC midnight (ADR-005 §6).
+  orderDate             DateTime @db.DateTime(3) @map("order_date")
+  requestedDeliveryDate DateTime @db.DateTime(3) @map("requested_delivery_date")
+
+  status SalesOrderStatus @default(DRAFT) @map("status")
+  notes  String?          @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines      SalesOrderLine[]
+  deliveries Delivery[]
+  invoices   Invoice[]
+
+  @@unique([tenantId, companyUuid, orderNumber], map: "uq_sales_orders_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_sales_orders_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_sales_orders_tenant_company_status")
+  @@index([customerId], map: "idx_sales_orders_customer_id")
+  @@map("sales_orders")
+}
+
+/// Ordered Product line with independent delivered/invoiced tracking (SO-003, ADR-011 §3).
+model SalesOrderLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  salesOrderId BigInt     @db.UnsignedBigInt @map("sales_order_id")
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  deliveryLines DeliveryLine[]
+  invoiceLines  InvoiceLine[]
+
+  /// Cross-module references to Inventory's `products.uuid` and `warehouses.uuid` (FK-002).
+  productUuid   String @db.Char(36) @map("product_uuid")
+  warehouseUuid String @db.Char(36) @map("warehouse_uuid")
+
+  /// Optional reference to the Price List used to price this line (FK-002).
+  priceListUuid String? @db.Char(36) @map("price_list_uuid")
+
+  quantityOrdered   Decimal @db.Decimal(18, 6) @map("quantity_ordered")
+  quantityDelivered Decimal @default(0) @db.Decimal(18, 6) @map("quantity_delivered")
+  quantityInvoiced  Decimal @default(0) @db.Decimal(18, 6) @map("quantity_invoiced")
+
+  unitPrice     Decimal @db.Decimal(20, 4) @map("unit_price")
+  isManualPrice Boolean @default(false) @map("is_manual_price")
+  description   String? @db.VarChar(255) @map("description")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([salesOrderId], map: "idx_sales_order_lines_sales_order_id")
+  @@index([tenantId, salesOrderId], map: "idx_sales_order_lines_tenant_order")
+  @@map("sales_order_lines")
+}
+
+/// Delivery lifecycle (00_BUSINESS_RULES.md Ch.49.5, ADR-012).
+enum DeliveryStatus {
+  PREPARED
+  DISPATCHED
+  DELIVERED
+}
+
+/// Physical fulfillment event transferring Products from a Warehouse to a
+/// Customer against a Confirmed/Partially Delivered Sales Order (Ch.49).
+model Delivery {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  /// Cross-module reference to Organization's `companies.uuid` (FK-002).
+  companyUuid String @db.Char(36) @map("company_uuid")
+
+  /// Real, in-module RESTRICT FK to `sales_orders.id` (Ch.49.10).
+  salesOrderId BigInt     @db.UnsignedBigInt @map("sales_order_id")
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Never-reused per-Company Delivery identifier (ADR-012 §2).
+  deliveryNumber String @db.VarChar(50) @map("delivery_number")
+
+  /// Calendar date stored as UTC midnight (ADR-005 §6).
+  deliveryDate DateTime @db.DateTime(3) @map("delivery_date")
+
+  status          DeliveryStatus @default(PREPARED) @map("status")
+  shippingAddress String?        @db.VarChar(500) @map("shipping_address")
+  carrierName     String?        @db.VarChar(120) @map("carrier_name")
+  trackingNumber  String?        @db.VarChar(120) @map("tracking_number")
+  notes           String?        @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines DeliveryLine[]
+  invoices Invoice[]
+
+  @@unique([tenantId, companyUuid, deliveryNumber], map: "uq_deliveries_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_deliveries_tenant_company")
+  @@index([salesOrderId], map: "idx_deliveries_sales_order_id")
+  @@map("deliveries")
+}
+
+/// Delivered quantity per Sales Order Line with resulting Stock Movement reference (DLV-001/DLV-002).
+model DeliveryLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  deliveryId BigInt   @db.UnsignedBigInt @map("delivery_id")
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  salesOrderLineId BigInt         @db.UnsignedBigInt @map("sales_order_line_id")
+  salesOrderLine   SalesOrderLine @relation(fields: [salesOrderLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid       String  @db.Char(36) @map("product_uuid")
+  warehouseUuid     String  @db.Char(36) @map("warehouse_uuid")
+  quantity          Decimal @db.Decimal(18, 6) @map("quantity")
+  /// Cross-module FK-002 reference to Inventory's `stock_movements.uuid` — set on dispatch (DLV-002).
+  stockMovementUuid String? @db.Char(36) @map("stock_movement_uuid")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([deliveryId], map: "idx_delivery_lines_delivery_id")
+  @@index([salesOrderLineId], map: "idx_delivery_lines_sales_order_line_id")
+  @@map("delivery_lines")
+}
+
+/// Sales Invoice lifecycle (00_BUSINESS_RULES.md Ch.50.5, ADR-013).
+enum InvoiceStatus {
+  DRAFT
+  POSTED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+/// Formal billing document requesting payment from a Customer (Ch.50, INV-001–INV-004).
+model Invoice {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid  String    @db.Char(36) @map("company_uuid")
+  customerId   BigInt    @db.UnsignedBigInt @map("customer_id")
+  customer     Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesOrderId BigInt    @db.UnsignedBigInt @map("sales_order_id")
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  deliveryId   BigInt?   @db.UnsignedBigInt @map("delivery_id")
+  delivery     Delivery? @relation(fields: [deliveryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  invoiceNumber String   @db.VarChar(50) @map("invoice_number")
+  currencyUuid  String   @db.Char(36) @map("currency_uuid")
+  postingDate   DateTime @db.DateTime(3) @map("posting_date")
+  dueDate       DateTime @db.DateTime(3) @map("due_date")
+
+  subtotalAmount Decimal @db.Decimal(20, 4) @map("subtotal_amount")
+  taxAmount      Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  totalAmount    Decimal @db.Decimal(20, 4) @map("total_amount")
+  paidAmount     Decimal @default(0) @db.Decimal(20, 4) @map("paid_amount")
+  creditedAmount Decimal @default(0) @db.Decimal(20, 4) @map("credited_amount")
+
+  status InvoiceStatus @default(DRAFT) @map("status")
+
+  /// Cross-module FK-002 reference to Accounting's `journal_entries.uuid`, populated on post (INV-002).
+  journalEntryUuid String? @db.Char(36) @map("journal_entry_uuid")
+  notes            String? @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines        InvoiceLine[]
+  creditNotes  CreditNote[]
+  salesReturns SalesReturn[]
+  allocations  CollectionAllocation[]
+
+  @@unique([tenantId, companyUuid, invoiceNumber], map: "uq_invoices_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_invoices_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_invoices_tenant_company_status")
+  @@index([salesOrderId], map: "idx_invoices_sales_order_id")
+  @@index([customerId], map: "idx_invoices_customer_id")
+  @@index([deliveryId], map: "idx_invoices_delivery_id")
+  @@map("invoices")
+}
+
+/// Billed Product line on a Sales Invoice (Ch.50.3, INV-001).
+model InvoiceLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  invoiceId        BigInt         @db.UnsignedBigInt @map("invoice_id")
+  invoice          Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  salesOrderLineId BigInt         @db.UnsignedBigInt @map("sales_order_line_id")
+  salesOrderLine   SalesOrderLine @relation(fields: [salesOrderLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid  String  @db.Char(36) @map("product_uuid")
+  quantity     Decimal @db.Decimal(18, 6) @map("quantity")
+  unitPrice    Decimal @db.Decimal(20, 4) @map("unit_price")
+  lineSubtotal Decimal @db.Decimal(20, 4) @map("line_subtotal")
+  taxRate      Decimal @default(0) @db.Decimal(9, 4) @map("tax_rate")
+  taxAmount    Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  lineTotal    Decimal @db.Decimal(20, 4) @map("line_total")
+  description  String? @db.VarChar(255) @map("description")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([invoiceId], map: "idx_invoice_lines_invoice_id")
+  @@index([salesOrderLineId], map: "idx_invoice_lines_sales_order_line_id")
+  creditNoteLines  CreditNoteLine[]
+  salesReturnLines SalesReturnLine[]
+  @@map("invoice_lines")
+}
+
+/// Credit Note lifecycle (00_BUSINESS_RULES.md Ch.51.5, ADR-014).
+enum CreditNoteStatus {
+  DRAFT
+  POSTED
+  APPLIED
+}
+
+/// Credit Note reason code (00_BUSINESS_RULES.md Ch.51.3, §51.12, §51.19, ADR-014).
+enum CreditNoteReason {
+  SALES_RETURN
+  PRICE_CORRECTION
+  GOODWILL
+}
+
+/// Formal document reducing a previously Posted Sales Invoice's amount
+/// (Ch.51, CRN-001–CRN-003, ADR-014). Preserves Invoice immutability (INV-004).
+model CreditNote {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String   @db.Char(36) @map("company_uuid")
+  customerId  BigInt   @db.UnsignedBigInt @map("customer_id")
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  invoiceId   BigInt   @db.UnsignedBigInt @map("invoice_id")
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Optional cross-module FK-002 reference reserved for Sales Return (Ch.52, CRN-003).
+  salesReturnUuid String? @db.Char(36) @map("sales_return_uuid")
+
+  creditNoteNumber String           @db.VarChar(50) @map("credit_note_number")
+  currencyUuid     String           @db.Char(36) @map("currency_uuid")
+  postingDate      DateTime         @db.DateTime(3) @map("posting_date")
+  reason           CreditNoteReason @map("reason")
+
+  subtotalAmount Decimal @db.Decimal(20, 4) @map("subtotal_amount")
+  taxAmount      Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  totalAmount    Decimal @db.Decimal(20, 4) @map("total_amount")
+
+  status CreditNoteStatus @default(DRAFT) @map("status")
+
+  /// Cross-module FK-002 reference to Accounting's `journal_entries.uuid`, populated on post (CRN-002).
+  journalEntryUuid String?   @db.Char(36) @map("journal_entry_uuid")
+  appliedAt        DateTime? @db.DateTime(3) @map("applied_at")
+  notes            String?   @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines CreditNoteLine[]
+
+  @@unique([tenantId, companyUuid, creditNoteNumber], map: "uq_credit_notes_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_credit_notes_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_credit_notes_tenant_company_status")
+  @@index([invoiceId], map: "idx_credit_notes_invoice_id")
+  @@index([customerId], map: "idx_credit_notes_customer_id")
+  @@map("credit_notes")
+}
+
+/// Credited line item on a Credit Note (Ch.51.3, CRN-001/CRN-003).
+model CreditNoteLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  creditNoteId  BigInt       @db.UnsignedBigInt @map("credit_note_id")
+  creditNote    CreditNote   @relation(fields: [creditNoteId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  invoiceLineId BigInt?      @db.UnsignedBigInt @map("invoice_line_id")
+  invoiceLine   InvoiceLine? @relation(fields: [invoiceLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid  String  @db.Char(36) @map("product_uuid")
+  quantity     Decimal @db.Decimal(18, 6) @map("quantity")
+  unitPrice    Decimal @db.Decimal(20, 4) @map("unit_price")
+  lineSubtotal Decimal @db.Decimal(20, 4) @map("line_subtotal")
+  taxRate      Decimal @default(0) @db.Decimal(9, 4) @map("tax_rate")
+  taxAmount    Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  lineTotal    Decimal @db.Decimal(20, 4) @map("line_total")
+  description  String? @db.VarChar(255) @map("description")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([creditNoteId], map: "idx_credit_note_lines_credit_note_id")
+  @@index([invoiceLineId], map: "idx_credit_note_lines_invoice_line_id")
+  @@map("credit_note_lines")
+}
+
+/// Sales Return lifecycle (00_BUSINESS_RULES.md Ch.52.5, ADR-015).
+enum SalesReturnStatus {
+  REQUESTED
+  APPROVED
+  RECEIVED
+  INSPECTED
+  COMPLETED
+}
+
+/// Customer physical return process against a Posted/Partially Paid Invoice
+/// (Ch.52, SRT-001–SRT-003, ADR-015). Restocks resalable units via Inventory
+/// Stock Movement (Ch.39) and generates a linked Credit Note (Ch.51).
+model SalesReturn {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid   String   @db.Char(36) @map("company_uuid")
+  customerId    BigInt   @db.UnsignedBigInt @map("customer_id")
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  invoiceId     BigInt   @db.UnsignedBigInt @map("invoice_id")
+  invoice       Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  /// Cross-module FK-002 reference to Inventory's `warehouses.uuid` receiving the returned goods.
+  warehouseUuid String   @db.Char(36) @map("warehouse_uuid")
+
+  returnNumber String            @db.VarChar(50) @map("return_number")
+  returnDate   DateTime          @db.DateTime(3) @map("return_date")
+  status       SalesReturnStatus @default(REQUESTED) @map("status")
+
+  /// Populated when completed with the generated Credit Note UUID (SRT-003).
+  creditNoteUuid String? @db.Char(36) @map("credit_note_uuid")
+
+  approvedAt  DateTime? @db.DateTime(3) @map("approved_at")
+  receivedAt  DateTime? @db.DateTime(3) @map("received_at")
+  inspectedAt DateTime? @db.DateTime(3) @map("inspected_at")
+  completedAt DateTime? @db.DateTime(3) @map("completed_at")
+
+  reason String? @db.VarChar(255) @map("reason")
+  notes  String? @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines SalesReturnLine[]
+
+  @@unique([tenantId, companyUuid, returnNumber], map: "uq_sales_returns_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_sales_returns_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_sales_returns_tenant_company_status")
+  @@index([invoiceId], map: "idx_sales_returns_invoice_id")
+  @@index([customerId], map: "idx_sales_returns_customer_id")
+  @@map("sales_returns")
+}
+
+/// Returned line item tracking condition assessment (resalable vs. damaged,
+/// §52.12, SRT-002) and resulting Stock Movement receipt reference.
+model SalesReturnLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  salesReturnId BigInt      @db.UnsignedBigInt @map("sales_return_id")
+  salesReturn   SalesReturn @relation(fields: [salesReturnId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  invoiceLineId BigInt      @db.UnsignedBigInt @map("invoice_line_id")
+  invoiceLine   InvoiceLine @relation(fields: [invoiceLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid       String  @db.Char(36) @map("product_uuid")
+  warehouseUuid     String  @db.Char(36) @map("warehouse_uuid")
+  quantityReturned  Decimal @db.Decimal(18, 6) @map("quantity_returned")
+  quantityResalable Decimal @default(0) @db.Decimal(18, 6) @map("quantity_resalable")
+  quantityDamaged   Decimal @default(0) @db.Decimal(18, 6) @map("quantity_damaged")
+
+  /// Cross-module FK-002 reference to Inventory's `stock_movements.uuid`, set on complete when quantityResalable > 0 (SRT-002).
+  stockMovementUuid String? @db.Char(36) @map("stock_movement_uuid")
+  inspectionNotes   String? @db.VarChar(255) @map("inspection_notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([salesReturnId], map: "idx_sales_return_lines_sales_return_id")
+  @@index([invoiceLineId], map: "idx_sales_return_lines_invoice_line_id")
+  @@map("sales_return_lines")
+}
+
+/// Payment method for Customer Collections (00_BUSINESS_RULES.md Ch.53.3, ADR-016).
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  CARD
+  OTHER
+}
+
+/// Customer payment recorded in the Sales context and allocated against
+/// outstanding Sales Invoices (Ch.53, COL-001–COL-003, ADR-016).
+model Collection {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String   @db.Char(36) @map("company_uuid")
+  customerId  BigInt   @db.UnsignedBigInt @map("customer_id")
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  collectionNumber String        @db.VarChar(50) @map("collection_number")
+  currencyUuid     String        @db.Char(36) @map("currency_uuid")
+  collectionDate   DateTime      @db.DateTime(3) @map("collection_date")
+  paymentMethod    PaymentMethod @map("payment_method")
+
+  totalAmount       Decimal @db.Decimal(20, 4) @map("total_amount")
+  allocatedAmount   Decimal @default(0) @db.Decimal(20, 4) @map("allocated_amount")
+  /// Unallocated on-account credit balance available for future allocation (COL-003).
+  unallocatedAmount Decimal @db.Decimal(20, 4) @map("unallocated_amount")
+
+  referenceNumber    String? @db.VarChar(100) @map("reference_number")
+  /// Cross-module FK-002 reserved for Receipts (Ch.62).
+  receiptVoucherUuid String? @db.Char(36) @map("receipt_voucher_uuid")
+  /// Cross-module FK-002 to Accounting's `journal_entries.uuid` (Debit Cash/Bank, Credit AR, §53.14).
+  journalEntryUuid   String? @db.Char(36) @map("journal_entry_uuid")
+  notes              String? @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  allocations CollectionAllocation[]
+
+  @@unique([tenantId, companyUuid, collectionNumber], map: "uq_collections_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_collections_tenant_company")
+  @@index([customerId], map: "idx_collections_customer_id")
+  @@map("collections")
+}
+
+/// Many-to-many allocation of a Collection payment against a specific Invoice
+/// (Ch.53, COL-001/COL-002, ADR-016).
+model CollectionAllocation {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  collectionId    BigInt     @db.UnsignedBigInt @map("collection_id")
+  collection      Collection @relation(fields: [collectionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  invoiceId       BigInt     @db.UnsignedBigInt @map("invoice_id")
+  invoice         Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  allocatedAmount Decimal    @db.Decimal(20, 4) @map("allocated_amount")
+  allocatedAt     DateTime   @default(now()) @db.DateTime(3) @map("allocated_at")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([collectionId, invoiceId], map: "uq_collection_allocations_collection_invoice")
+  @@index([collectionId], map: "idx_collection_allocations_collection_id")
+  @@index([invoiceId], map: "idx_collection_allocations_invoice_id")
+  @@map("collection_allocations")
 }

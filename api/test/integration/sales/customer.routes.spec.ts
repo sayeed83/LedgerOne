@@ -43,7 +43,9 @@ import {
   buildCustomer,
   createFakeClock,
   createFakeAuthorizationPermissionCheckContract,
+  createFakeAccountingJournalPostingContract,
   createFakeInventoryProductPricingContract,
+  createFakeInventoryStockReservationContract,
   createFakeOrganizationCompanyTimeZoneContract,
   createFakeSalesRepository,
   createFakeTransactionRunner,
@@ -62,7 +64,9 @@ function buildDeps(): SalesDependencies {
     transactionRunner: createFakeTransactionRunner(),
     clock: createFakeClock(),
     inventoryProductPricing: createFakeInventoryProductPricingContract(),
+    inventoryStockReservation: createFakeInventoryStockReservationContract(),
     organizationCompanyTimeZone: createFakeOrganizationCompanyTimeZoneContract(),
+    accountingJournalPosting: createFakeAccountingJournalPostingContract(),
     authorizationPermissionCheck: createFakeAuthorizationPermissionCheckContract(),
   };
 }

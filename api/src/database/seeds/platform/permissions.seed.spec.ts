@@ -2,6 +2,7 @@ import { registerManifestPermissions } from "./permissions.seed";
 import { MODULE_MANIFESTS } from "../../../module-registry";
 import { ModuleManifest } from "../../../common/types/module-manifest.interface";
 import { salesManifest } from "../../../shared/sales/module.manifest";
+import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { PermissionDefinitionConflictError } from "../../../shared/authorization/domain/errors/authorization.errors";
 import { PermissionAction } from "../../../shared/authorization/domain/enums/permission-action.enum";
 import { Permission } from "../../../shared/authorization/domain/entities/permission.entity";
@@ -16,6 +17,56 @@ const APPROVED_PRICE_LIST_PERMISSIONS: Record<string, PermissionAction> = {
   "sales.price_list_line.delete": PermissionAction.Delete,
   "sales.price_list_line.replace": PermissionAction.Edit,
   "sales.customer.assign_price_list": PermissionAction.Edit,
+  "sales.quotation.view": PermissionAction.View,
+  "sales.quotation.create": PermissionAction.Create,
+  "sales.quotation.edit": PermissionAction.Edit,
+  "sales.quotation.send": PermissionAction.Approve,
+  "sales.quotation.respond": PermissionAction.Edit,
+  "sales.quotation.override_price": PermissionAction.Edit,
+  "sales.sales_order.view": PermissionAction.View,
+  "sales.sales_order.create": PermissionAction.Create,
+  "sales.sales_order.edit": PermissionAction.Edit,
+  "sales.sales_order.confirm": PermissionAction.Approve,
+  "sales.sales_order.cancel": PermissionAction.Delete,
+  "sales.sales_order.override_credit": PermissionAction.Approve,
+  "sales.delivery.view": PermissionAction.View,
+  "sales.delivery.create": PermissionAction.Create,
+  "sales.delivery.dispatch": PermissionAction.Approve,
+  "sales.delivery.complete": PermissionAction.Edit,
+  "sales.invoice.view": PermissionAction.View,
+  "sales.invoice.create": PermissionAction.Create,
+  "sales.invoice.post": PermissionAction.Approve,
+  "sales.credit_note.view": PermissionAction.View,
+  "sales.credit_note.create": PermissionAction.Create,
+  "sales.credit_note.post": PermissionAction.Approve,
+  "sales.credit_note.apply": PermissionAction.Approve,
+  "sales.sales_return.view": PermissionAction.View,
+  "sales.sales_return.create": PermissionAction.Create,
+  "sales.sales_return.approve": PermissionAction.Approve,
+  "sales.sales_return.receive": PermissionAction.Edit,
+  "sales.sales_return.inspect": PermissionAction.Approve,
+  "sales.sales_return.complete": PermissionAction.Approve,
+  "sales.collection.view": PermissionAction.View,
+  "sales.collection.create": PermissionAction.Create,
+  "sales.collection.allocate": PermissionAction.Approve,
+};
+
+const APPROVED_PURCHASE_PERMISSIONS: Record<string, PermissionAction> = {
+  "purchase.vendor.view": PermissionAction.View,
+  "purchase.vendor.create": PermissionAction.Create,
+  "purchase.vendor.edit": PermissionAction.Edit,
+  "purchase.vendor.qualify": PermissionAction.Approve,
+  "purchase.vendor.edit_banking": PermissionAction.Edit,
+  "purchase.purchase_request.view": PermissionAction.View,
+  "purchase.purchase_request.create": PermissionAction.Create,
+  "purchase.purchase_request.edit": PermissionAction.Edit,
+  "purchase.purchase_request.submit": PermissionAction.Edit,
+  "purchase.purchase_request.approve": PermissionAction.Approve,
+  "purchase.purchase_order.view": PermissionAction.View,
+  "purchase.purchase_order.create": PermissionAction.Create,
+  "purchase.purchase_order.edit": PermissionAction.Edit,
+  "purchase.purchase_order.confirm": PermissionAction.Approve,
+  "purchase.purchase_order.cancel": PermissionAction.Delete,
 };
 
 /** An in-memory permission store behind the fake repository, so repeated runs see earlier registrations. */
@@ -48,9 +99,14 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
   });
 
   it("no other catalogued module declares any permission yet", () => {
-    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest)) {
+    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest)) {
       expect(manifest.permissions).toEqual([]);
     }
+  });
+
+  it("Purchase declares exactly the approved Vendor permissions", () => {
+    const declared = Object.fromEntries(purchaseManifest.permissions.map((p) => [p.permissionKey, p.action]));
+    expect(declared).toEqual(APPROVED_PURCHASE_PERMISSIONS);
   });
 });
 
@@ -60,9 +116,13 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
 
     const registered = await registerManifestPermissions(MODULE_MANIFESTS, deps);
 
-    expect(registered.sort()).toEqual(Object.keys(APPROVED_PRICE_LIST_PERMISSIONS).sort());
-    expect([...store.keys()].sort()).toEqual(Object.keys(APPROVED_PRICE_LIST_PERMISSIONS).sort());
-    for (const [key, action] of Object.entries(APPROVED_PRICE_LIST_PERMISSIONS)) {
+    const expectedKeys = [
+      ...Object.keys(APPROVED_PRICE_LIST_PERMISSIONS),
+      ...Object.keys(APPROVED_PURCHASE_PERMISSIONS),
+    ];
+    expect(registered.sort()).toEqual(expectedKeys.sort());
+    expect([...store.keys()].sort()).toEqual(expectedKeys.sort());
+    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS })) {
       expect(store.get(key)?.action).toBe(action);
     }
   });
@@ -75,7 +135,7 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
     await registerManifestPermissions(MODULE_MANIFESTS, deps);
 
     expect(deps.repository.createPermission).not.toHaveBeenCalled();
-    expect(store.size).toBe(8);
+    expect(store.size).toBe(55);
   });
 
   it("fails loudly on a conflicting existing definition instead of overwriting it", async () => {

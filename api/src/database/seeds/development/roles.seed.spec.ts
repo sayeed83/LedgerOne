@@ -1,5 +1,6 @@
-import { grantRolePermissions, PRICE_LIST_GRANTS } from "./roles.seed";
+import { grantRolePermissions, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
 import { salesManifest } from "../../../shared/sales/module.manifest";
+import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { buildPermission, buildRole, createFakeAuthorizationRepository } from "../../../shared/authorization/business/test-support/fixtures";
 
 const TENANT_ID = 1n;
@@ -20,13 +21,39 @@ describe("approved Price List grants (shared/sales/permission-matrix.md, ADR-009
     expect([...SALES_MANAGER_GRANTS].sort()).toEqual(salesManifest.permissions.map((p) => p.permissionKey).sort());
   });
 
-  it("Accountant receives only sales.price_list.view", () => {
-    expect(PRICE_LIST_GRANTS.Accountant).toEqual(["sales.price_list.view"]);
+  it("Accountant receives finance, invoice post, credit note post/apply, sales return complete, and collection permissions", () => {
+    expect(PRICE_LIST_GRANTS.Accountant).toEqual([
+      "sales.price_list.view",
+      "sales.quotation.view",
+      "sales.sales_order.view",
+      "sales.delivery.view",
+      "sales.invoice.view",
+      "sales.invoice.post",
+      "sales.credit_note.view",
+      "sales.credit_note.post",
+      "sales.credit_note.apply",
+      "sales.sales_return.view",
+      "sales.sales_return.complete",
+      "sales.collection.view",
+      "sales.collection.create",
+      "sales.collection.allocate",
+    ]);
   });
 
   it("Viewer and Administrator receive no Price List grants", () => {
     expect(PRICE_LIST_GRANTS.Viewer).toBeUndefined();
     expect(PRICE_LIST_GRANTS.Administrator).toBeUndefined();
+  });
+
+  it("Purchase Manager receives all declared Purchase permissions and Accountant receives view", () => {
+    expect([...(PURCHASE_GRANTS["Purchase Manager"] ?? [])].sort()).toEqual(
+      purchaseManifest.permissions.map((p) => p.permissionKey).sort(),
+    );
+    expect(PURCHASE_GRANTS.Accountant).toEqual([
+      "purchase.vendor.view",
+      "purchase.purchase_request.view",
+      "purchase.purchase_order.view",
+    ]);
   });
 });
 
@@ -37,7 +64,7 @@ describe("grantRolePermissions", () => {
     const granted = await grantRolePermissions(TENANT_ID, "Sales Manager", SALES_MANAGER_GRANTS, deps);
 
     expect(granted).toEqual(SALES_MANAGER_GRANTS);
-    expect(deps.repository.assignPermissionToRole).toHaveBeenCalledTimes(8);
+    expect(deps.repository.assignPermissionToRole).toHaveBeenCalledTimes(40);
   });
 
   it("is idempotent — permissions the Role already holds are skipped", async () => {
@@ -55,7 +82,7 @@ describe("grantRolePermissions", () => {
     const granted = await grantRolePermissions(TENANT_ID, "Sales Manager", SALES_MANAGER_GRANTS, deps);
 
     expect(granted).not.toContain("sales.price_list.view");
-    expect(granted).toHaveLength(7);
+    expect(granted).toHaveLength(39);
   });
 
   it("fails loudly when the Role has not been seeded", async () => {

@@ -16,6 +16,10 @@ import { PrismaJournalEntryRepository } from "../repository/journal-entry.reposi
 import { PrismaLedgerRepository } from "../repository/ledger.repository";
 import { PrismaTransactionRunner } from "../repository/prisma-transaction-runner";
 import { SystemClock } from "./system-clock";
+import {
+  IAccountingJournalPostingContract,
+  createAndPostJournalEntry,
+} from "./journal-posting-contract.service";
 
 export function createAccountingDependencies() {
   return {
@@ -29,3 +33,11 @@ export function createAccountingDependencies() {
 
 /** The shape every Presentation-layer controller in this module depends on — real deps here, fakes in tests (Ch.10.6). */
 export type AccountingDependencies = ReturnType<typeof createAccountingDependencies>;
+
+/** Factory for Accounting's published Journal Entry posting contract (ADR-013 §1). */
+export function createAccountingJournalPostingContract(): IAccountingJournalPostingContract {
+  const deps = createAccountingDependencies();
+  return {
+    createAndPostJournalEntry: (input) => createAndPostJournalEntry(input, deps),
+  };
+}

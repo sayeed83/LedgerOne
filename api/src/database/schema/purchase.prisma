@@ -1,0 +1,213 @@
+// Purchase module — Prisma schema (00_BUSINESS_RULES.md Part 6 — Purchase).
+// Standards: 06_DATABASE_STANDARDS.md (MT-001, FK-002, SD-004).
+
+/// Vendor lifecycle (00_BUSINESS_RULES.md Ch.54.5, ADR-017).
+enum VendorStatus {
+  PROSPECT
+  ACTIVE
+  ON_HOLD
+  INACTIVE
+
+  @@map("vendor_status")
+}
+
+/// Purchase-context master-data identity of a Supplier a Company procures from
+/// (00_BUSINESS_RULES.md Ch.54, VEN-001–VEN-003, ADR-017). Tenant-owned (MT-001)
+/// and Company-owned (`companyUuid`, cross-module FK-002). No deletion route
+/// exists (VEN-002 — deactivate via status transition to `INACTIVE`).
+model Vendor {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  /// Cross-module reference to Organization's `companies.uuid` (FK-002).
+  companyUuid String @db.Char(36) @map("company_uuid")
+
+  /// Required Vendor name, unique per Company (VEN-001, Ch.54.8).
+  name String @db.VarChar(255) @map("name")
+
+  /// Inlined Business Location address pending Ch.9 entity (matches Customer/Branch).
+  addressLine1 String? @db.VarChar(255) @map("address_line1")
+  addressLine2 String? @db.VarChar(255) @map("address_line2")
+  city         String? @db.VarChar(120) @map("city")
+  region       String? @db.VarChar(120) @map("region")
+  postalCode   String? @db.VarChar(20) @map("postal_code")
+  countryCode  String? @db.Char(2) @map("country_code")
+
+  /// Free-text payment terms (e.g. "Net-45", Ch.54.3/54.11).
+  paymentTerms        String? @db.VarChar(64) @map("payment_terms")
+  /// Cross-module reference to Accounting's `tax_groups.uuid` (FK-002, Ch.54.3).
+  defaultTaxGroupUuid String? @db.Char(36) @map("default_tax_group_uuid")
+
+  /// Banking details — tightly restricted edits via `purchase.vendor.edit_banking` (§54.8, §54.18).
+  bankName          String?   @db.VarChar(120) @map("bank_name")
+  bankAccountName   String?   @db.VarChar(120) @map("bank_account_name")
+  bankAccountNumber String?   @db.VarChar(64) @map("bank_account_number")
+  bankRoutingCode   String?   @db.VarChar(64) @map("bank_routing_code")
+  bankingVerifiedAt DateTime? @db.DateTime(3) @map("banking_verified_at")
+
+  status      VendorStatus @default(PROSPECT) @map("status")
+  /// Stamped when a Prospect Vendor is qualified/approved (`VEN-003`).
+  qualifiedAt DateTime?    @db.DateTime(3) @map("qualified_at")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([companyUuid, name, deletedAt], map: "uq_vendors_company_name_deleted_at")
+  @@index([tenantId, companyUuid], map: "idx_vendors_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_vendors_tenant_company_status")
+  purchaseOrders PurchaseOrder[]
+  @@map("vendors")
+}
+
+/// Purchase Request lifecycle (00_BUSINESS_RULES.md Ch.55.5, ADR-018).
+enum PurchaseRequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CONVERTED
+
+  @@map("purchase_request_status")
+}
+
+/// Internal procurement requisition before a Purchase Order (Ch.55, PRQ-001–PRQ-003, ADR-018).
+model PurchaseRequest {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid       String  @db.Char(36) @map("company_uuid")
+  /// Cross-module FK-002 to Organization's `departments.uuid` (Ch.55.3/55.10).
+  departmentUuid    String? @db.Char(36) @map("department_uuid")
+  /// Server-derived requester identity (APR-002 self-approval prevention, §55.18).
+  requesterUserUuid String  @db.Char(36) @map("requester_user_uuid")
+  approverUserUuid  String? @db.Char(36) @map("approver_user_uuid")
+
+  requestNumber   String                @db.VarChar(50) @map("request_number")
+  requestDate     DateTime              @db.DateTime(3) @map("request_date")
+  neededByDate    DateTime?             @db.DateTime(3) @map("needed_by_date")
+  status          PurchaseRequestStatus @default(DRAFT) @map("status")
+  justification   String?               @db.Text @map("justification")
+  rejectionReason String?               @db.VarChar(500) @map("rejection_reason")
+  submittedAt     DateTime?             @db.DateTime(3) @map("submitted_at")
+  decidedAt       DateTime?             @db.DateTime(3) @map("decided_at")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines         PurchaseRequestLine[]
+  purchaseOrder PurchaseOrder?
+
+  @@unique([tenantId, companyUuid, requestNumber], map: "uq_purchase_requests_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_purchase_requests_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_purchase_requests_tenant_company_status")
+  @@map("purchase_requests")
+}
+
+/// Requested Product or service line on a Purchase Request (Ch.55.8).
+model PurchaseRequestLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  purchaseRequestId BigInt          @db.UnsignedBigInt @map("purchase_request_id")
+  purchaseRequest   PurchaseRequest @relation(fields: [purchaseRequestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Optional cross-module FK-002 to Inventory's `products.uuid` (null for service descriptions, Ch.55.8).
+  productUuid        String?  @db.Char(36) @map("product_uuid")
+  description        String?  @db.VarChar(255) @map("description")
+  quantity           Decimal  @db.Decimal(18, 6) @map("quantity")
+  estimatedUnitPrice Decimal? @db.Decimal(20, 4) @map("estimated_unit_price")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([purchaseRequestId], map: "idx_purchase_request_lines_request_id")
+  @@map("purchase_request_lines")
+}
+
+/// Purchase Order lifecycle (00_BUSINESS_RULES.md Ch.56.5, ADR-019).
+enum PurchaseOrderStatus {
+  DRAFT
+  CONFIRMED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  INVOICED
+  CLOSED
+  CANCELLED
+
+  @@map("purchase_order_status")
+}
+
+/// Formal, binding commitment to a qualified Vendor (Ch.56, PO-001–PO-004, ADR-019).
+model PurchaseOrder {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid       String           @db.Char(36) @map("company_uuid")
+  vendorId          BigInt           @db.UnsignedBigInt @map("vendor_id")
+  vendor            Vendor           @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseRequestId BigInt?          @unique(map: "uq_purchase_orders_purchase_request_id") @db.UnsignedBigInt @map("purchase_request_id")
+  purchaseRequest   PurchaseRequest? @relation(fields: [purchaseRequestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  orderNumber          String              @db.VarChar(50) @map("order_number")
+  currencyUuid         String              @db.Char(36) @map("currency_uuid")
+  orderDate            DateTime            @db.DateTime(3) @map("order_date")
+  expectedDeliveryDate DateTime            @db.DateTime(3) @map("expected_delivery_date")
+  status               PurchaseOrderStatus @default(DRAFT) @map("status")
+  confirmedAt          DateTime?           @db.DateTime(3) @map("confirmed_at")
+  confirmedByUserUuid  String?             @db.Char(36) @map("confirmed_by_user_uuid")
+  notes                String?             @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines PurchaseOrderLine[]
+
+  @@unique([tenantId, companyUuid, orderNumber], map: "uq_purchase_orders_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_purchase_orders_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_purchase_orders_tenant_company_status")
+  @@index([vendorId], map: "idx_purchase_orders_vendor_id")
+  @@map("purchase_orders")
+}
+
+/// Ordered Product line with independent received/invoiced tracking (PO-003, ADR-019).
+model PurchaseOrderLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  purchaseOrderId BigInt        @db.UnsignedBigInt @map("purchase_order_id")
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid      String  @db.Char(36) @map("product_uuid")
+  warehouseUuid    String  @db.Char(36) @map("warehouse_uuid")
+  quantityOrdered  Decimal @db.Decimal(18, 6) @map("quantity_ordered")
+  quantityReceived Decimal @default(0) @db.Decimal(18, 6) @map("quantity_received")
+  quantityInvoiced Decimal @default(0) @db.Decimal(18, 6) @map("quantity_invoiced")
+  unitPrice        Decimal @db.Decimal(20, 4) @map("unit_price")
+  description      String? @db.VarChar(255) @map("description")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([purchaseOrderId], map: "idx_purchase_order_lines_purchase_order_id")
+  @@map("purchase_order_lines")
+}

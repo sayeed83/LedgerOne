@@ -39,6 +39,20 @@ import {
   CreatePriceListLineProps,
   UpdatePriceListLineProps,
 } from "../entities/price-list-line.entity";
+import { Quotation, CreateQuotationProps, UpdateQuotationProps } from "../entities/quotation.entity";
+import { CreateQuotationLineProps } from "../entities/quotation-line.entity";
+import { SalesOrder, CreateSalesOrderProps, UpdateSalesOrderProps } from "../entities/sales-order.entity";
+import { CreateSalesOrderLineProps } from "../entities/sales-order-line.entity";
+import { Delivery, CreateDeliveryProps, UpdateDeliveryProps } from "../entities/delivery.entity";
+import { CreateDeliveryLineProps } from "../entities/delivery-line.entity";
+import { Invoice, CreateInvoiceProps, UpdateInvoiceProps } from "../entities/invoice.entity";
+import { CreateInvoiceLineProps } from "../entities/invoice-line.entity";
+import { CreditNote, CreateCreditNoteProps, UpdateCreditNoteProps } from "../entities/credit-note.entity";
+import { CreateCreditNoteLineProps } from "../entities/credit-note-line.entity";
+import { SalesReturn, CreateSalesReturnProps, UpdateSalesReturnProps } from "../entities/sales-return.entity";
+import { CreateSalesReturnLineProps } from "../entities/sales-return-line.entity";
+import { Collection, CreateCollectionProps, UpdateCollectionProps } from "../entities/collection.entity";
+import { CreateCollectionAllocationProps } from "../entities/collection-allocation.entity";
 
 /**
  * Opaque handle for an in-flight transaction, supplied by the Business
@@ -99,4 +113,164 @@ export interface ISalesRepository {
   findPriceListLineByUuid(tenantId: bigint, uuid: string): Promise<PriceListLine | null>;
   /** Every (non-deleted) line of a single Price List, optionally narrowed to a single Product (FK-002 `productUuid`). Ordered by `effectiveStartDate` descending, then `minimumQuantity` ascending — overlap detection (PRC-001), price/tier resolution (PRC-002/PRC-003), and the Currency lock (PRC-006) are all Business-layer decisions made from this result. */
   listPriceListLines(tenantId: bigint, priceListId: bigint, productUuid?: string): Promise<PriceListLine[]>;
+
+  createQuotation(
+    tenantId: bigint,
+    props: CreateQuotationProps,
+    lines: CreateQuotationLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<Quotation>;
+  updateQuotation(
+    tenantId: bigint,
+    uuid: string,
+    props: UpdateQuotationProps,
+    lines?: CreateQuotationLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<Quotation>;
+  findQuotationByUuid(tenantId: bigint, uuid: string): Promise<Quotation | null>;
+  findQuotationByNumber(tenantId: bigint, companyUuid: string, quotationNumber: string): Promise<Quotation | null>;
+  listQuotationsByCompany(tenantId: bigint, companyUuid: string): Promise<Quotation[]>;
+
+  createSalesOrder(
+    tenantId: bigint,
+    props: CreateSalesOrderProps,
+    lines: CreateSalesOrderLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<SalesOrder>;
+  updateSalesOrder(
+    tenantId: bigint,
+    uuid: string,
+    props: UpdateSalesOrderProps,
+    lines?: CreateSalesOrderLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<SalesOrder>;
+  findSalesOrderByUuid(tenantId: bigint, uuid: string): Promise<SalesOrder | null>;
+  findSalesOrderByNumber(tenantId: bigint, companyUuid: string, orderNumber: string): Promise<SalesOrder | null>;
+  findSalesOrderByQuotationId(tenantId: bigint, quotationId: bigint): Promise<SalesOrder | null>;
+  listSalesOrdersByCompany(tenantId: bigint, companyUuid: string): Promise<SalesOrder[]>;
+  updateSalesOrderLineDelivered(
+    tenantId: bigint,
+    salesOrderLineId: bigint,
+    quantityDelivered: string,
+    tx?: RepositoryTransaction,
+  ): Promise<void>;
+
+  createDelivery(
+    tenantId: bigint,
+    props: CreateDeliveryProps,
+    lines: CreateDeliveryLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<Delivery>;
+  updateDelivery(
+    tenantId: bigint,
+    uuid: string,
+    props: UpdateDeliveryProps,
+    tx?: RepositoryTransaction,
+  ): Promise<Delivery>;
+  setDeliveryLineStockMovement(
+    tenantId: bigint,
+    deliveryLineUuid: string,
+    stockMovementUuid: string,
+    tx?: RepositoryTransaction,
+  ): Promise<void>;
+  findDeliveryByUuid(tenantId: bigint, uuid: string): Promise<Delivery | null>;
+  findDeliveryByNumber(tenantId: bigint, companyUuid: string, deliveryNumber: string): Promise<Delivery | null>;
+  listDeliveriesByCompany(tenantId: bigint, companyUuid: string): Promise<Delivery[]>;
+  listDeliveriesBySalesOrder(tenantId: bigint, salesOrderId: bigint): Promise<Delivery[]>;
+  findSalesOrderById(tenantId: bigint, id: bigint): Promise<SalesOrder | null>;
+  updateSalesOrderLineInvoiced(
+    tenantId: bigint,
+    salesOrderLineId: bigint,
+    quantityInvoiced: string,
+    tx?: RepositoryTransaction,
+  ): Promise<void>;
+
+  createInvoice(
+    tenantId: bigint,
+    props: CreateInvoiceProps,
+    lines: CreateInvoiceLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<Invoice>;
+  updateInvoice(
+    tenantId: bigint,
+    uuid: string,
+    props: UpdateInvoiceProps,
+    tx?: RepositoryTransaction,
+  ): Promise<Invoice>;
+  findInvoiceByUuid(tenantId: bigint, uuid: string): Promise<Invoice | null>;
+  findInvoiceById(tenantId: bigint, id: bigint): Promise<Invoice | null>;
+  findInvoiceByNumber(tenantId: bigint, companyUuid: string, invoiceNumber: string): Promise<Invoice | null>;
+  listInvoicesByCompany(tenantId: bigint, companyUuid: string): Promise<Invoice[]>;
+  listInvoicesBySalesOrder(tenantId: bigint, salesOrderId: bigint): Promise<Invoice[]>;
+
+  createCreditNote(
+    tenantId: bigint,
+    props: CreateCreditNoteProps,
+    lines: CreateCreditNoteLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<CreditNote>;
+  updateCreditNote(
+    tenantId: bigint,
+    uuid: string,
+    props: UpdateCreditNoteProps,
+    tx?: RepositoryTransaction,
+  ): Promise<CreditNote>;
+  findCreditNoteByUuid(tenantId: bigint, uuid: string): Promise<CreditNote | null>;
+  findCreditNoteByNumber(tenantId: bigint, companyUuid: string, creditNoteNumber: string): Promise<CreditNote | null>;
+  listCreditNotesByCompany(tenantId: bigint, companyUuid: string): Promise<CreditNote[]>;
+  listCreditNotesByInvoice(tenantId: bigint, invoiceId: bigint): Promise<CreditNote[]>;
+
+  createSalesReturn(
+    tenantId: bigint,
+    props: CreateSalesReturnProps,
+    lines: CreateSalesReturnLineProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<SalesReturn>;
+  updateSalesReturn(
+    tenantId: bigint,
+    uuid: string,
+    props: UpdateSalesReturnProps,
+    tx?: RepositoryTransaction,
+  ): Promise<SalesReturn>;
+  updateSalesReturnLineInspection(
+    tenantId: bigint,
+    salesReturnLineUuid: string,
+    quantityResalable: string,
+    quantityDamaged: string,
+    inspectionNotes: string | null,
+    tx?: RepositoryTransaction,
+  ): Promise<void>;
+  setSalesReturnLineStockMovement(
+    tenantId: bigint,
+    salesReturnLineUuid: string,
+    stockMovementUuid: string,
+    tx?: RepositoryTransaction,
+  ): Promise<void>;
+  findSalesReturnByUuid(tenantId: bigint, uuid: string): Promise<SalesReturn | null>;
+  findSalesReturnByNumber(tenantId: bigint, companyUuid: string, returnNumber: string): Promise<SalesReturn | null>;
+  listSalesReturnsByCompany(tenantId: bigint, companyUuid: string): Promise<SalesReturn[]>;
+  listSalesReturnsByInvoice(tenantId: bigint, invoiceId: bigint): Promise<SalesReturn[]>;
+
+  createCollection(
+    tenantId: bigint,
+    props: CreateCollectionProps,
+    allocations: CreateCollectionAllocationProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<Collection>;
+  updateCollection(
+    tenantId: bigint,
+    uuid: string,
+    props: UpdateCollectionProps,
+    tx?: RepositoryTransaction,
+  ): Promise<Collection>;
+  addCollectionAllocations(
+    tenantId: bigint,
+    collectionId: bigint,
+    allocations: CreateCollectionAllocationProps[],
+    tx?: RepositoryTransaction,
+  ): Promise<void>;
+  findCollectionByUuid(tenantId: bigint, uuid: string): Promise<Collection | null>;
+  findCollectionByNumber(tenantId: bigint, companyUuid: string, collectionNumber: string): Promise<Collection | null>;
+  listCollectionsByCompany(tenantId: bigint, companyUuid: string): Promise<Collection[]>;
+  listCollectionsByCustomer(tenantId: bigint, customerId: bigint): Promise<Collection[]>;
 }

@@ -19,6 +19,13 @@
 import { Router } from "express";
 import { createPermissionMiddleware } from "../../common/middleware/permission.middleware";
 import { PRICE_LIST_PERMISSIONS } from "./business/price-list-authorization";
+import { QUOTATION_PERMISSIONS } from "./business/quotation-authorization";
+import { SALES_ORDER_PERMISSIONS } from "./business/sales-order-authorization";
+import { DELIVERY_PERMISSIONS } from "./business/delivery-authorization";
+import { INVOICE_PERMISSIONS } from "./business/invoice-authorization";
+import { CREDIT_NOTE_PERMISSIONS } from "./business/credit-note-authorization";
+import { SALES_RETURN_PERMISSIONS } from "./business/sales-return-authorization";
+import { COLLECTION_PERMISSIONS } from "./business/collection-authorization";
 import { SalesDependencies, createSalesDependencies } from "./business/sales.composition";
 import { createCustomerController } from "./presentation/controllers/v1/create-customer.controller";
 import { getCustomerController } from "./presentation/controllers/v1/get-customer.controller";
@@ -37,6 +44,55 @@ import { removePriceListLineController } from "./presentation/controllers/v1/rem
 import { setPriceListLineEndDateController } from "./presentation/controllers/v1/set-price-list-line-end-date.controller";
 import { replacePriceListLinePriceController } from "./presentation/controllers/v1/replace-price-list-line-price.controller";
 import { resolvePriceListPriceController } from "./presentation/controllers/v1/resolve-price-list-price.controller";
+import { createQuotationController } from "./presentation/controllers/v1/create-quotation.controller";
+import { getQuotationController } from "./presentation/controllers/v1/get-quotation.controller";
+import { listQuotationsByCompanyController } from "./presentation/controllers/v1/list-quotations-by-company.controller";
+import { updateQuotationController } from "./presentation/controllers/v1/update-quotation.controller";
+import { sendQuotationController } from "./presentation/controllers/v1/send-quotation.controller";
+import { acceptQuotationController } from "./presentation/controllers/v1/accept-quotation.controller";
+import { rejectQuotationController } from "./presentation/controllers/v1/reject-quotation.controller";
+import { expireQuotationController } from "./presentation/controllers/v1/expire-quotation.controller";
+import { createSalesOrderController } from "./presentation/controllers/v1/create-sales-order.controller";
+import { createSalesOrderFromQuotationController } from "./presentation/controllers/v1/create-sales-order-from-quotation.controller";
+import { getSalesOrderController, listSalesOrdersByCompanyController } from "./presentation/controllers/v1/get-sales-order.controller";
+import { updateSalesOrderController } from "./presentation/controllers/v1/update-sales-order.controller";
+import { confirmSalesOrderController, cancelSalesOrderController } from "./presentation/controllers/v1/sales-order-lifecycle.controller";
+import {
+  createDeliveryController,
+  dispatchDeliveryController,
+  getDeliveryController,
+  listDeliveriesController,
+  markDeliveryDeliveredController,
+} from "./presentation/controllers/v1/delivery.controller";
+import {
+  createInvoiceController,
+  getInvoiceController,
+  listInvoicesController,
+  postInvoiceController,
+} from "./presentation/controllers/v1/invoice.controller";
+import {
+  applyCreditNoteController,
+  createCreditNoteController,
+  getCreditNoteController,
+  listCreditNotesController,
+  postCreditNoteController,
+} from "./presentation/controllers/v1/credit-note.controller";
+import {
+  approveSalesReturnController,
+  completeSalesReturnController,
+  createSalesReturnController,
+  getSalesReturnController,
+  inspectSalesReturnController,
+  listSalesReturnsController,
+  receiveSalesReturnController,
+} from "./presentation/controllers/v1/sales-return.controller";
+import {
+  allocateCollectionController,
+  createCollectionController,
+  getArAgingController,
+  getCollectionController,
+  listCollectionsController,
+} from "./presentation/controllers/v1/collection.controller";
 
 export function createSalesRouter(deps: SalesDependencies): Router {
   const router = Router();
@@ -123,6 +179,79 @@ export function createPriceListRouter(deps: SalesDependencies): Router {
   return router;
 }
 
+/**
+ * Resource-named router for Quotations (`module-registry.ts` mounts it at
+ * `/api/v1/quotations`, matching `/api/v1/customers` and `/api/v1/price-lists`;
+ * ADR-010 §9). Every route enforces fast-fail permission checks (AUTHZ-003).
+ */
+export function createQuotationRouter(deps: SalesDependencies): Router {
+  const router = Router();
+  const checker = deps.authorizationPermissionCheck;
+
+  router.get("/", createPermissionMiddleware(QUOTATION_PERMISSIONS.view, checker), listQuotationsByCompanyController(deps));
+  router.post("/", createPermissionMiddleware(QUOTATION_PERMISSIONS.create, checker), createQuotationController(deps));
+  router.get("/:quotationUuid", createPermissionMiddleware(QUOTATION_PERMISSIONS.view, checker), getQuotationController(deps));
+  router.put("/:quotationUuid", createPermissionMiddleware(QUOTATION_PERMISSIONS.edit, checker), updateQuotationController(deps));
+  router.post("/:quotationUuid/send", createPermissionMiddleware(QUOTATION_PERMISSIONS.send, checker), sendQuotationController(deps));
+  router.post("/:quotationUuid/accept", createPermissionMiddleware(QUOTATION_PERMISSIONS.respond, checker), acceptQuotationController(deps));
+  router.post("/:quotationUuid/reject", createPermissionMiddleware(QUOTATION_PERMISSIONS.respond, checker), rejectQuotationController(deps));
+  router.post("/:quotationUuid/expire", createPermissionMiddleware(QUOTATION_PERMISSIONS.respond, checker), expireQuotationController(deps));
+
+  return router;
+}
+
+/**
+ * Resource-named router for Sales Orders (`module-registry.ts` mounts it at
+ * `/api/v1/sales-orders`, matching `/api/v1/customers`, `/api/v1/price-lists`,
+ * and `/api/v1/quotations`; ADR-011 §9). Static `/from-quotation` is
+ * registered before `/:salesOrderUuid`.
+ */
+export function createSalesOrderRouter(deps: SalesDependencies): Router {
+  const router = Router();
+  const checker = deps.authorizationPermissionCheck;
+
+  router.get("/", createPermissionMiddleware(SALES_ORDER_PERMISSIONS.view, checker), listSalesOrdersByCompanyController(deps));
+  router.post("/", createPermissionMiddleware(SALES_ORDER_PERMISSIONS.create, checker), createSalesOrderController(deps));
+  router.post(
+    "/from-quotation",
+    createPermissionMiddleware(SALES_ORDER_PERMISSIONS.create, checker),
+    createSalesOrderFromQuotationController(deps),
+  );
+  router.get("/:salesOrderUuid", createPermissionMiddleware(SALES_ORDER_PERMISSIONS.view, checker), getSalesOrderController(deps));
+  router.put("/:salesOrderUuid", createPermissionMiddleware(SALES_ORDER_PERMISSIONS.edit, checker), updateSalesOrderController(deps));
+  router.post("/:salesOrderUuid/confirm", createPermissionMiddleware(SALES_ORDER_PERMISSIONS.confirm, checker), confirmSalesOrderController(deps));
+  router.post("/:salesOrderUuid/cancel", createPermissionMiddleware(SALES_ORDER_PERMISSIONS.cancel, checker), cancelSalesOrderController(deps));
+
+  return router;
+}
+
+/** Resource-named router for Deliveries (Ch.49, ADR-012 §6 — mounted at `/api/v1/deliveries`). */
+export function createDeliveryRouter(deps: SalesDependencies): Router {
+  const router = Router();
+  const checker = deps.authorizationPermissionCheck;
+
+  router.get("/", createPermissionMiddleware(DELIVERY_PERMISSIONS.view, checker), listDeliveriesController(deps));
+  router.post("/", createPermissionMiddleware(DELIVERY_PERMISSIONS.create, checker), createDeliveryController(deps));
+  router.get("/:deliveryUuid", createPermissionMiddleware(DELIVERY_PERMISSIONS.view, checker), getDeliveryController(deps));
+  router.post("/:deliveryUuid/dispatch", createPermissionMiddleware(DELIVERY_PERMISSIONS.dispatch, checker), dispatchDeliveryController(deps));
+  router.post("/:deliveryUuid/deliver", createPermissionMiddleware(DELIVERY_PERMISSIONS.complete, checker), markDeliveryDeliveredController(deps));
+
+  return router;
+}
+
+/** Resource-named router for Sales Invoices (Ch.50, ADR-013 §6 — mounted at `/api/v1/invoices`). No PUT/DELETE (INV-004). */
+export function createInvoiceRouter(deps: SalesDependencies): Router {
+  const router = Router();
+  const checker = deps.authorizationPermissionCheck;
+
+  router.get("/", createPermissionMiddleware(INVOICE_PERMISSIONS.view, checker), listInvoicesController(deps));
+  router.post("/", createPermissionMiddleware(INVOICE_PERMISSIONS.create, checker), createInvoiceController(deps));
+  router.get("/:invoiceUuid", createPermissionMiddleware(INVOICE_PERMISSIONS.view, checker), getInvoiceController(deps));
+  router.post("/:invoiceUuid/post", createPermissionMiddleware(INVOICE_PERMISSIONS.post, checker), postInvoiceController(deps));
+
+  return router;
+}
+
 /** Real-dependency router for actual runtime mounting (e.g. `app.use('/api/v1/customers', createDefaultSalesRouter())`) — not used by tests. */
 export function createDefaultSalesRouter(): Router {
   return createSalesRouter(createSalesDependencies());
@@ -131,4 +260,83 @@ export function createDefaultSalesRouter(): Router {
 /** Real-dependency router for actual runtime mounting at `/api/v1/price-lists` — not used by tests. */
 export function createDefaultPriceListRouter(): Router {
   return createPriceListRouter(createSalesDependencies());
+}
+
+/** Real-dependency router for actual runtime mounting at `/api/v1/quotations` — not used by tests. */
+export function createDefaultQuotationRouter(): Router {
+  return createQuotationRouter(createSalesDependencies());
+}
+
+/** Real-dependency router for actual runtime mounting at `/api/v1/sales-orders` — not used by tests. */
+export function createDefaultSalesOrderRouter(): Router {
+  return createSalesOrderRouter(createSalesDependencies());
+}
+
+/** Real-dependency router for actual runtime mounting at `/api/v1/deliveries` — not used by tests. */
+export function createDefaultDeliveryRouter(): Router {
+  return createDeliveryRouter(createSalesDependencies());
+}
+
+/** Resource-named router for Credit Notes (Ch.51, ADR-014 §5 — mounted at `/api/v1/credit-notes`). No PUT/DELETE (immutable). */
+export function createCreditNoteRouter(deps: SalesDependencies): Router {
+  const router = Router();
+  const checker = deps.authorizationPermissionCheck;
+
+  router.get("/", createPermissionMiddleware(CREDIT_NOTE_PERMISSIONS.view, checker), listCreditNotesController(deps));
+  router.post("/", createPermissionMiddleware(CREDIT_NOTE_PERMISSIONS.create, checker), createCreditNoteController(deps));
+  router.get("/:creditNoteUuid", createPermissionMiddleware(CREDIT_NOTE_PERMISSIONS.view, checker), getCreditNoteController(deps));
+  router.post("/:creditNoteUuid/post", createPermissionMiddleware(CREDIT_NOTE_PERMISSIONS.post, checker), postCreditNoteController(deps));
+  router.post("/:creditNoteUuid/apply", createPermissionMiddleware(CREDIT_NOTE_PERMISSIONS.apply, checker), applyCreditNoteController(deps));
+
+  return router;
+}
+
+/** Real-dependency router for actual runtime mounting at `/api/v1/invoices` — not used by tests. */
+export function createDefaultInvoiceRouter(): Router {
+  return createInvoiceRouter(createSalesDependencies());
+}
+
+/** Resource-named router for Sales Returns (Ch.52, ADR-015 §6 — mounted at `/api/v1/sales-returns`). */
+export function createSalesReturnRouter(deps: SalesDependencies): Router {
+  const router = Router();
+  const checker = deps.authorizationPermissionCheck;
+
+  router.get("/", createPermissionMiddleware(SALES_RETURN_PERMISSIONS.view, checker), listSalesReturnsController(deps));
+  router.post("/", createPermissionMiddleware(SALES_RETURN_PERMISSIONS.create, checker), createSalesReturnController(deps));
+  router.get("/:salesReturnUuid", createPermissionMiddleware(SALES_RETURN_PERMISSIONS.view, checker), getSalesReturnController(deps));
+  router.post("/:salesReturnUuid/approve", createPermissionMiddleware(SALES_RETURN_PERMISSIONS.approve, checker), approveSalesReturnController(deps));
+  router.post("/:salesReturnUuid/receive", createPermissionMiddleware(SALES_RETURN_PERMISSIONS.receive, checker), receiveSalesReturnController(deps));
+  router.post("/:salesReturnUuid/inspect", createPermissionMiddleware(SALES_RETURN_PERMISSIONS.inspect, checker), inspectSalesReturnController(deps));
+  router.post("/:salesReturnUuid/complete", createPermissionMiddleware(SALES_RETURN_PERMISSIONS.complete, checker), completeSalesReturnController(deps));
+
+  return router;
+}
+
+/** Real-dependency router for actual runtime mounting at `/api/v1/credit-notes` — not used by tests. */
+export function createDefaultCreditNoteRouter(): Router {
+  return createCreditNoteRouter(createSalesDependencies());
+}
+
+/** Resource-named router for Collections (Ch.53, ADR-016 §5 — mounted at `/api/v1/collections`). Static `/ar-aging` precedes `/:collectionUuid`. */
+export function createCollectionRouter(deps: SalesDependencies): Router {
+  const router = Router();
+  const checker = deps.authorizationPermissionCheck;
+
+  router.get("/ar-aging", createPermissionMiddleware(COLLECTION_PERMISSIONS.view, checker), getArAgingController(deps));
+  router.get("/", createPermissionMiddleware(COLLECTION_PERMISSIONS.view, checker), listCollectionsController(deps));
+  router.post("/", createPermissionMiddleware(COLLECTION_PERMISSIONS.create, checker), createCollectionController(deps));
+  router.get("/:collectionUuid", createPermissionMiddleware(COLLECTION_PERMISSIONS.view, checker), getCollectionController(deps));
+  router.post("/:collectionUuid/allocations", createPermissionMiddleware(COLLECTION_PERMISSIONS.allocate, checker), allocateCollectionController(deps));
+
+  return router;
+}
+
+/** Real-dependency router for actual runtime mounting at `/api/v1/sales-returns` — not used by tests. */
+export function createDefaultSalesReturnRouter(): Router {
+  return createSalesReturnRouter(createSalesDependencies());
+}
+
+/** Real-dependency router for actual runtime mounting at `/api/v1/collections` — not used by tests. */
+export function createDefaultCollectionRouter(): Router {
+  return createCollectionRouter(createSalesDependencies());
 }

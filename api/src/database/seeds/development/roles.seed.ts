@@ -27,6 +27,7 @@ const ROLES = [
   { name: "Accountant", description: "Manages accounting master data and journal entries.", isSystemRole: true },
   { name: "Viewer", description: "Read-only access.", isSystemRole: true },
   { name: "Sales Manager", description: "Manages Price Lists and Customer Price List assignment.", isSystemRole: true },
+  { name: "Purchase Manager", description: "Manages Vendors and procurement workflows.", isSystemRole: true },
 ];
 
 /** Approved Price List grants per standard Role (shared/sales/permission-matrix.md). Roles not listed receive none. */
@@ -40,8 +41,81 @@ export const PRICE_LIST_GRANTS: Readonly<Record<string, readonly string[]>> = {
     "sales.price_list_line.delete",
     "sales.price_list_line.replace",
     "sales.customer.assign_price_list",
+    "sales.quotation.view",
+    "sales.quotation.create",
+    "sales.quotation.edit",
+    "sales.quotation.send",
+    "sales.quotation.respond",
+    "sales.quotation.override_price",
+    "sales.sales_order.view",
+    "sales.sales_order.create",
+    "sales.sales_order.edit",
+    "sales.sales_order.confirm",
+    "sales.sales_order.cancel",
+    "sales.sales_order.override_credit",
+    "sales.delivery.view",
+    "sales.delivery.create",
+    "sales.delivery.dispatch",
+    "sales.delivery.complete",
+    "sales.invoice.view",
+    "sales.invoice.create",
+    "sales.invoice.post",
+    "sales.credit_note.view",
+    "sales.credit_note.create",
+    "sales.credit_note.post",
+    "sales.credit_note.apply",
+    "sales.sales_return.view",
+    "sales.sales_return.create",
+    "sales.sales_return.approve",
+    "sales.sales_return.receive",
+    "sales.sales_return.inspect",
+    "sales.sales_return.complete",
+    "sales.collection.view",
+    "sales.collection.create",
+    "sales.collection.allocate",
   ],
-  Accountant: ["sales.price_list.view"],
+  Accountant: [
+    "sales.price_list.view",
+    "sales.quotation.view",
+    "sales.sales_order.view",
+    "sales.delivery.view",
+    "sales.invoice.view",
+    "sales.invoice.post",
+    "sales.credit_note.view",
+    "sales.credit_note.post",
+    "sales.credit_note.apply",
+    "sales.sales_return.view",
+    "sales.sales_return.complete",
+    "sales.collection.view",
+    "sales.collection.create",
+    "sales.collection.allocate",
+  ],
+};
+
+/** Approved Purchase grants per standard Role (shared/purchase/permission-matrix.md, ADR-017). */
+export const PURCHASE_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  "Purchase Manager": [
+    "purchase.vendor.view",
+    "purchase.vendor.create",
+    "purchase.vendor.edit",
+    "purchase.vendor.qualify",
+    "purchase.vendor.edit_banking",
+    "purchase.purchase_request.view",
+    "purchase.purchase_request.create",
+    "purchase.purchase_request.edit",
+    "purchase.purchase_request.submit",
+    "purchase.purchase_request.approve",
+    "purchase.purchase_order.view",
+    "purchase.purchase_order.create",
+    "purchase.purchase_order.edit",
+    "purchase.purchase_order.confirm",
+    "purchase.purchase_order.cancel",
+  ],
+  Accountant: [
+    "purchase.vendor.view",
+    "purchase.purchase_request.view",
+    "purchase.purchase_order.view",
+  ],
 };
 
 /** Grants each listed permission to the named Role in the Tenant, skipping grants it already holds (idempotent). Returns the keys newly granted. */
@@ -93,5 +167,10 @@ export async function seed(): Promise<void> {
   for (const [roleName, permissionKeys] of Object.entries(PRICE_LIST_GRANTS)) {
     const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
     console.log(`Role "${roleName}": granted ${granted.length} new Price List permission(s) under dev Tenant.`);
+  }
+
+  for (const [roleName, permissionKeys] of Object.entries(PURCHASE_GRANTS)) {
+    const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
+    console.log(`Role "${roleName}": granted ${granted.length} new Purchase permission(s) under dev Tenant.`);
   }
 }

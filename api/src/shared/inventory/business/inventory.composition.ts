@@ -6,6 +6,13 @@
 import { PrismaInventoryRepository } from "../repository/inventory.repository";
 import { PrismaTransactionRunner } from "../repository/prisma-transaction-runner";
 import { IInventoryProductPricingContract, getProductPricingFacts } from "./get-product-pricing-facts.service";
+import {
+  IInventoryStockReservationContract,
+  reserveStock,
+  releaseStock,
+  issueReservedStock,
+  receiveReturnedStock,
+} from "./stock-reservation.service";
 
 export function createInventoryDependencies() {
   return {
@@ -22,5 +29,17 @@ export function createInventoryProductPricingContract(): IInventoryProductPricin
   const repository = new PrismaInventoryRepository();
   return {
     getProductPricingFacts: (tenantId, productUuid) => getProductPricingFacts({ tenantId, productUuid }, { repository }),
+  };
+}
+
+/** Factory for Inventory's published Stock reservation contract (ADR-011 §1, ADR-012 §1) — re-exported by `module.manifest.ts`. */
+export function createInventoryStockReservationContract(): IInventoryStockReservationContract {
+  const repository = new PrismaInventoryRepository();
+  const transactionRunner = new PrismaTransactionRunner();
+  return {
+    reserveStock: (input) => reserveStock(input, { repository }),
+    releaseStock: (input) => releaseStock(input, { repository }),
+    issueReservedStock: (input) => issueReservedStock(input, { repository, transactionRunner }),
+    receiveReturnedStock: (input) => receiveReturnedStock(input, { repository, transactionRunner }),
   };
 }

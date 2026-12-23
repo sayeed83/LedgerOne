@@ -58,6 +58,16 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { label: "Reorder Levels", href: "/inventory/reorder-levels", icon: FilterIcon, group: "Inventory" },
   { label: "Customers", href: "/customers", icon: UsersIcon, group: "Sales" },
   { label: "Price Lists", href: "/price-lists", icon: CoinsIcon, group: "Sales" },
+  { label: "Quotations", href: "/quotations", icon: BookOpenIcon, group: "Sales" },
+  { label: "Sales Orders", href: "/sales-orders", icon: ListIcon, group: "Sales" },
+  { label: "Deliveries", href: "/deliveries", icon: ArrowsRightLeftIcon, group: "Sales" },
+  { label: "Invoices", href: "/invoices", icon: BookOpenIcon, group: "Sales" },
+  { label: "Credit Notes", href: "/credit-notes", icon: ArrowsRightLeftIcon, group: "Sales" },
+  { label: "Sales Returns", href: "/sales-returns", icon: ArrowsRightLeftIcon, group: "Sales" },
+  { label: "Collections", href: "/collections", icon: CoinsIcon, group: "Sales" },
+  { label: "Vendors", href: "/vendors", icon: BuildingIcon, group: "Purchase" },
+  { label: "Purchase Requests", href: "/purchase-requests", icon: BookOpenIcon, group: "Purchase" },
+  { label: "Purchase Orders", href: "/purchase-orders", icon: ListIcon, group: "Purchase" },
 ];
 
 // One icon per group header — deliberately distinct from any single item's
@@ -68,6 +78,7 @@ const GROUP_ICONS: Record<string, (props: IconProps) => JSX.Element> = {
   Accounting: BookOpenIcon,
   Inventory: LayersIcon,
   Sales: UsersIcon,
+  Purchase: BuildingIcon,
 };
 
 export interface NavLinkEntry {
@@ -276,6 +287,56 @@ export function getBreadcrumbTrail(pathname: string): BreadcrumbItem[] {
 
   if (pathname.startsWith("/price-lists/")) {
     trail.push({ label: "Price Lists", href: "/price-lists" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/quotations/")) {
+    trail.push({ label: "Quotations", href: "/quotations" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/sales-orders/")) {
+    trail.push({ label: "Sales Orders", href: "/sales-orders" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/deliveries/")) {
+    trail.push({ label: "Deliveries", href: "/deliveries" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/invoices/")) {
+    trail.push({ label: "Invoices", href: "/invoices" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/credit-notes/")) {
+    trail.push({ label: "Credit Notes", href: "/credit-notes" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/sales-returns/")) {
+    trail.push({ label: "Sales Returns", href: "/sales-returns" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/collections/")) {
+    trail.push({ label: "Collections", href: "/collections" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/vendors/")) {
+    trail.push({ label: "Vendors", href: "/vendors" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/purchase-requests/")) {
+    trail.push({ label: "Purchase Requests", href: "/purchase-requests" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/purchase-orders/")) {
+    trail.push({ label: "Purchase Orders", href: "/purchase-orders" });
     trail.push({ label: "Details", href: pathname });
   }
 

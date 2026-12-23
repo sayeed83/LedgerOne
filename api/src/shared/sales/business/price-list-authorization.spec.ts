@@ -140,8 +140,20 @@ function expectNothingTouched(deps: Deps) {
 }
 
 describe("Price List Business-layer authorization (AUTHZ-003, ADR-008)", () => {
-  it("uses exactly the eight keys the Sales manifest declares (permission-matrix.md)", () => {
-    expect([...ALL_KEYS].sort()).toEqual(salesManifest.permissions.map((p) => p.permissionKey).sort());
+  it("uses exactly the eight Price List keys the Sales manifest declares (permission-matrix.md)", () => {
+    const manifestPriceListKeys = salesManifest.permissions
+      .map((p) => p.permissionKey)
+      .filter(
+        (key) =>
+          !key.startsWith("sales.quotation.") &&
+          !key.startsWith("sales.sales_order.") &&
+          !key.startsWith("sales.delivery.") &&
+          !key.startsWith("sales.invoice.") &&
+          !key.startsWith("sales.credit_note.") &&
+          !key.startsWith("sales.sales_return.") &&
+          !key.startsWith("sales.collection."),
+      );
+    expect([...ALL_KEYS].sort()).toEqual(manifestPriceListKeys.sort());
   });
 
   describe.each(USE_CASES)("$name requires $key", ({ key, arrange, act }) => {

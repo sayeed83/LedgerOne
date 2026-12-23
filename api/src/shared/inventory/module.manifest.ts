@@ -12,7 +12,20 @@ export type {
   IInventoryProductPricingContract,
   ProductPricingFacts,
 } from "./business/get-product-pricing-facts.service";
-export { createInventoryProductPricingContract } from "./business/inventory.composition";
+export type {
+  IInventoryStockReservationContract,
+  StockReservationInput,
+  StockReservationResult,
+  StockReservationFailureReason,
+  IssueReservedStockInput,
+  IssueReservedStockResult,
+  ReceiveReturnedStockInput,
+  ReceiveReturnedStockResult,
+} from "./business/stock-reservation.service";
+export {
+  createInventoryProductPricingContract,
+  createInventoryStockReservationContract,
+} from "./business/inventory.composition";
 
 export const inventoryManifest: ModuleManifest = {
   name: "Inventory",
@@ -20,7 +33,7 @@ export const inventoryManifest: ModuleManifest = {
   // No permission keys defined for this module yet (ADR-009 §1).
   permissions: [],
   publishes: {
-    contracts: ["IInventoryProductPricingContract"],
+    contracts: ["IInventoryProductPricingContract", "IInventoryStockReservationContract"],
     events: [],
   },
   consumes: {

@@ -5,3 +5,11 @@
 // needs to validate against this enum's exact values (e.g. `z.nativeEnum(...)`)
 // imports it from here, mirroring Inventory's own `inventory-types.ts` exactly.
 export { CustomerStatus } from "../domain/enums/customer-status.enum";
+export { QuotationStatus } from "../domain/enums/quotation-status.enum";
+export { SalesOrderStatus } from "../domain/enums/sales-order-status.enum";
+export { DeliveryStatus } from "../domain/enums/delivery-status.enum";
+export { InvoiceStatus } from "../domain/enums/invoice-status.enum";
+export { CreditNoteStatus } from "../domain/enums/credit-note-status.enum";
+export { CreditNoteReason } from "../domain/enums/credit-note-reason.enum";
+export { SalesReturnStatus } from "../domain/enums/sales-return-status.enum";
+export { PaymentMethod } from "../domain/enums/payment-method.enum";

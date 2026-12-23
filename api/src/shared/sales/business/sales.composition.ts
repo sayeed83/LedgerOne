@@ -12,9 +12,13 @@
 import { PrismaSalesRepository } from "../repository/sales.repository";
 import { PrismaTransactionRunner } from "../repository/prisma-transaction-runner";
 import { SystemClock } from "./system-clock";
-import { createInventoryProductPricingContract } from "../../inventory/module.manifest";
+import {
+  createInventoryProductPricingContract,
+  createInventoryStockReservationContract,
+} from "../../inventory/module.manifest";
 import { createOrganizationCompanyTimeZoneContract } from "../../organization/module.manifest";
 import { createAuthorizationPermissionCheckContract } from "../../authorization/module.manifest";
+import { createAccountingJournalPostingContract } from "../../accounting/module.manifest";
 
 export function createSalesDependencies() {
   return {
@@ -22,8 +26,10 @@ export function createSalesDependencies() {
     transactionRunner: new PrismaTransactionRunner(),
     clock: new SystemClock(),
     inventoryProductPricing: createInventoryProductPricingContract(),
+    inventoryStockReservation: createInventoryStockReservationContract(),
     organizationCompanyTimeZone: createOrganizationCompanyTimeZoneContract(),
     authorizationPermissionCheck: createAuthorizationPermissionCheckContract(),
+    accountingJournalPosting: createAccountingJournalPostingContract(),
   };
 }
 

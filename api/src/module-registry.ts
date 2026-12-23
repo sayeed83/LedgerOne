@@ -32,7 +32,22 @@ import { createDefaultUserManagementRouter } from "./shared/user-management";
 import { createDefaultAuthorizationRouter } from "./shared/authorization";
 import { createDefaultAccountingRouter } from "./shared/accounting";
 import { createDefaultInventoryRouter } from "./shared/inventory";
-import { createDefaultSalesRouter, createDefaultPriceListRouter } from "./shared/sales";
+import {
+  createDefaultSalesRouter,
+  createDefaultPriceListRouter,
+  createDefaultQuotationRouter,
+  createDefaultSalesOrderRouter,
+  createDefaultDeliveryRouter,
+  createDefaultInvoiceRouter,
+  createDefaultCreditNoteRouter,
+  createDefaultSalesReturnRouter,
+  createDefaultCollectionRouter,
+} from "./shared/sales";
+import {
+  createDefaultVendorRouter,
+  createDefaultPurchaseRequestRouter,
+  createDefaultPurchaseOrderRouter,
+} from "./shared/purchase";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
 import { ModuleManifest } from "./common/types/module-manifest.interface";
@@ -40,8 +55,10 @@ import { authenticationManifest } from "./shared/authentication/module.manifest"
 import { organizationManifest } from "./shared/organization/module.manifest";
 import { userManagementManifest } from "./shared/user-management/module.manifest";
 import { authorizationManifest } from "./shared/authorization/module.manifest";
+import { accountingManifest } from "./shared/accounting/module.manifest";
 import { inventoryManifest } from "./shared/inventory/module.manifest";
 import { salesManifest } from "./shared/sales/module.manifest";
+import { purchaseManifest } from "./shared/purchase/module.manifest";
 
 /**
  * Explicit catalog of the live modules' manifests (PROJECT_DIRECTORY.md
@@ -50,17 +67,16 @@ import { salesManifest } from "./shared/sales/module.manifest";
  * mounts below, never discovered by filesystem scanning (ADR-009 §3). Read by
  * the platform permissions seed to register each module's declared
  * permissions. Router mounting is not driven by this catalog yet.
- *
- * Accounting is mounted below but has no `module.manifest.ts` yet, so it
- * cannot be listed; it declares no permissions.
  */
 export const MODULE_MANIFESTS: readonly ModuleManifest[] = [
   authenticationManifest,
   organizationManifest,
   userManagementManifest,
   authorizationManifest,
+  accountingManifest,
   inventoryManifest,
   salesManifest,
+  purchaseManifest,
 ];
 
 export function registerModules(app: Express): void {
@@ -116,5 +132,75 @@ export function registerModules(app: Express): void {
     jwtAuthMiddleware,
     createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
     createDefaultPriceListRouter(),
+  );
+
+  app.use(
+    "/api/v1/quotations",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultQuotationRouter(),
+  );
+
+  app.use(
+    "/api/v1/sales-orders",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultSalesOrderRouter(),
+  );
+
+  app.use(
+    "/api/v1/deliveries",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultDeliveryRouter(),
+  );
+
+  app.use(
+    "/api/v1/invoices",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultInvoiceRouter(),
+  );
+
+  app.use(
+    "/api/v1/credit-notes",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultCreditNoteRouter(),
+  );
+
+  app.use(
+    "/api/v1/sales-returns",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultSalesReturnRouter(),
+  );
+
+  app.use(
+    "/api/v1/collections",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultCollectionRouter(),
+  );
+
+  app.use(
+    "/api/v1/vendors",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultVendorRouter(),
+  );
+
+  app.use(
+    "/api/v1/purchase-requests",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPurchaseRequestRouter(),
+  );
+
+  app.use(
+    "/api/v1/purchase-orders",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPurchaseOrderRouter(),
   );
 }
