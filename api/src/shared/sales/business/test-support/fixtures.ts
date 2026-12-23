@@ -62,9 +62,17 @@ export function createFakeInventoryStockReservationContract(): jest.Mocked<IInve
       ok: true as const,
       stockMovementUuid: "00000000-0000-0000-0000-000000000999",
     })),
+    issueStock: jest.fn(async (_input) => ({
+      ok: true as const,
+      stockMovementUuid: "00000000-0000-0000-0000-000000001003",
+    })),
     receiveReturnedStock: jest.fn(async (_input) => ({
       ok: true as const,
       stockMovementUuid: "00000000-0000-0000-0000-000000001001",
+    })),
+    receiveStock: jest.fn(async (_input) => ({
+      ok: true as const,
+      stockMovementUuid: "00000000-0000-0000-0000-000000001002",
     })),
   };
 }

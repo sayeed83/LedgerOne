@@ -1,0 +1,50 @@
+import type { ApiError } from "@/services/api-client";
+
+const BANKING_ERROR_MESSAGES: Record<string, string> = {
+  AUTHZ_PERMISSION_DENIED: "You do not have permission to perform this action.",
+  BNK_BANK_ACCOUNT_NOT_FOUND: "This Bank Account could not be found.",
+  BNK_BANK_ACCOUNT_NAME_EXISTS: "A Bank Account with this name already exists in this Company.",
+  BNK_GL_ACCOUNT_ALREADY_MAPPED: "This GL Account is already linked to another Bank Account (BNK-001).",
+  BNK_INVALID_BANK_ACCOUNT_STATUS_TRANSITION: "This status transition is not allowed in the Bank Account's current status.",
+  BNK_BANK_ACCOUNT_NON_ZERO_BALANCE: "This Bank Account cannot be deactivated while its GL Account has a non-zero balance (BNK-002).",
+  BNK_INVALID_GL_ACCOUNT: "Select an Active, posting Asset-type GL Account in the same Company (BNK-001).",
+  BNK_INVALID_CURRENCY: "Select a valid, Active Currency (Ch.61.8).",
+  BNK_VALIDATION_ERROR: "Please check the required Bank Account fields and try again.",
+  BNK_RECEIPT_NOT_FOUND: "This Receipt could not be found.",
+  BNK_RECEIPT_ALREADY_EXISTS: "A Receipt with this number already exists in this Company.",
+  BNK_RECEIPT_BANK_ACCOUNT_NOT_ACTIVE: "Select an Active Bank Account to record or post a Receipt (RCP-001).",
+  BNK_INVALID_RECEIPT_STATUS_TRANSITION: "This Receipt has already been posted.",
+  BNK_RECEIPT_ALLOCATION_EXCEEDS_AMOUNT: "Total Invoice allocations cannot exceed the Receipt amount (RCP-002).",
+  BNK_RECEIPT_POSTING_FAILED: "Failed to post the Receipt Journal Entry. Verify the Bank and Counter GL accounts.",
+  BNK_RECEIPT_VALIDATION_ERROR: "Please check the Receipt details and try again.",
+  BNK_PAYMENT_NOT_FOUND: "This Payment could not be found.",
+  BNK_PAYMENT_ALREADY_EXISTS: "A Payment with this number already exists in this Company.",
+  BNK_PAYMENT_BANK_ACCOUNT_NOT_ACTIVE: "Select an Active Bank Account to record or post a Payment (PAY-001).",
+  BNK_PAYMENT_INSUFFICIENT_BALANCE: "Bank Account balance is insufficient for this Payment (PAY-001).",
+  BNK_PAYMENT_APPROVAL_REQUIRED: "This Payment exceeds the approval threshold and must be approved before posting (PAY-003).",
+  BNK_INVALID_PAYMENT_STATUS_TRANSITION: "This action is not allowed in the Payment's current status.",
+  BNK_PAYMENT_SELF_APPROVAL: "You cannot approve or reject your own Payment (PAY-004, APR-002).",
+  BNK_PAYMENT_ALLOCATION_EXCEEDS_AMOUNT: "Total Purchase Invoice allocations cannot exceed the Payment amount (PAY-002).",
+  BNK_PAYMENT_POSTING_FAILED: "Failed to post the Payment Journal Entry. Verify the Bank and Counter GL accounts.",
+  BNK_PAYMENT_VALIDATION_ERROR: "Please check the Payment details and try again.",
+  BNK_RECONCILIATION_NOT_FOUND: "This Bank Reconciliation could not be found.",
+  BNK_RECONCILIATION_LINE_NOT_FOUND: "This Reconciliation line could not be found.",
+  BNK_INVALID_RECONCILIATION_STATUS_TRANSITION: "This action is not allowed in the Reconciliation's current status.",
+  BNK_RECONCILIATION_NOT_BALANCED: "The reconciled ending balance must equal the statement balance (difference must be 0.0000).",
+  BNK_RECONCILIATION_SELF_APPROVAL: "You cannot approve and finalize a Reconciliation you prepared (REC-003, §64.13).",
+  BNK_RECONCILIATION_ADJUSTMENT_FAILED: "Failed to post the adjusting Journal Entry.",
+  BNK_RECONCILIATION_VALIDATION_ERROR: "Please check the Reconciliation details and try again.",
+  BNK_CHEQUE_NOT_FOUND: "This Cheque could not be found.",
+  BNK_CHEQUE_ALREADY_EXISTS: "This cheque number has already been used for the selected Bank Account (Ch.65.8).",
+  BNK_INVALID_CHEQUE_STATUS_TRANSITION: "This action is not allowed in the Cheque's current status.",
+  BNK_CHEQUE_REVERSAL_FAILED: "Failed to post the Cheque reversing Journal Entry.",
+  BNK_CHEQUE_REFERENCE_ERROR: "Link each Cheque to exactly one unlinked Receipt or Payment (CHQ-001).",
+  BNK_DOMAIN_ERROR: "Please check the highlighted fields and try again.",
+  VALIDATION_ERROR: "Please check the highlighted fields and try again.",
+  NETWORK_ERROR: "Unable to reach the server. Check your connection and try again.",
+};
+
+export function getBankingErrorMessage(error: ApiError | null | undefined): string | undefined {
+  if (!error) return undefined;
+  return BANKING_ERROR_MESSAGES[error.code] ?? "Something went wrong. Please try again.";
+}

@@ -1,0 +1,30 @@
+-- CreateTable
+CREATE TABLE `bank_accounts` (
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `uuid` CHAR(36) NOT NULL,
+    `tenant_id` BIGINT UNSIGNED NOT NULL,
+    `company_uuid` CHAR(36) NOT NULL,
+    `account_uuid` CHAR(36) NOT NULL,
+    `currency_uuid` CHAR(36) NOT NULL,
+    `account_name` VARCHAR(120) NOT NULL,
+    `bank_name` VARCHAR(120) NOT NULL,
+    `account_type` ENUM('CHECKING', 'SAVINGS', 'PETTY_CASH') NOT NULL DEFAULT 'CHECKING',
+    `account_number` VARCHAR(64) NOT NULL,
+    `routing_code` VARCHAR(64) NULL,
+    `branch_name` VARCHAR(120) NULL,
+    `notes` TEXT NULL,
+    `status` ENUM('ACTIVE', 'INACTIVE') NOT NULL DEFAULT 'ACTIVE',
+    `deactivated_at` DATETIME(3) NULL,
+    `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updated_at` DATETIME(3) NOT NULL,
+    `created_by` BIGINT UNSIGNED NULL,
+    `updated_by` BIGINT UNSIGNED NULL,
+    `deleted_at` DATETIME(3) NULL,
+
+    UNIQUE INDEX `bank_accounts_uuid_key`(`uuid`),
+    UNIQUE INDEX `uq_bank_accounts_tenant_account`(`tenant_id`, `account_uuid`),
+    UNIQUE INDEX `uq_bank_accounts_tenant_company_name`(`tenant_id`, `company_uuid`, `account_name`),
+    INDEX `idx_bank_accounts_tenant_company`(`tenant_id`, `company_uuid`),
+    INDEX `idx_bank_accounts_tenant_company_status`(`tenant_id`, `company_uuid`, `status`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

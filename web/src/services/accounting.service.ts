@@ -8,6 +8,8 @@ import type {
   CashFlowResponseDto,
   ClosingReadinessQueryDto,
   ClosingReadinessResponseDto,
+  GstSummaryQueryDto,
+  GstSummaryResponseDto,
   CreateAccountGroupRequestDto,
   CreateAccountRequestDto,
   CreateCurrencyRequestDto,
@@ -485,5 +487,24 @@ export async function getClosingReadiness(query: ClosingReadinessQueryDto): Prom
     "/accounting/reports/closing-readiness",
     { params: query },
   );
+  return response.data.data;
+}
+
+// --- GST Period Summary & Tax Rule Resolution (Ch.66, ADR-029) ---
+
+export async function getGstSummary(query: GstSummaryQueryDto): Promise<GstSummaryResponseDto> {
+  const response = await apiClient.get<Envelope<GstSummaryResponseDto>>("/accounting/reports/gst-summary", {
+    params: query,
+  });
+  return response.data.data;
+}
+
+export async function resolveTaxRule(
+  taxGroupUuid: string,
+  transactionDate: string,
+): Promise<TaxRuleResponseDto> {
+  const response = await apiClient.get<Envelope<TaxRuleResponseDto>>("/accounting/tax-rules/resolve", {
+    params: { taxGroupUuid, transactionDate },
+  });
   return response.data.data;
 }

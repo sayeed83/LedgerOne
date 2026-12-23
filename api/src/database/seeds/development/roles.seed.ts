@@ -110,11 +110,63 @@ export const PURCHASE_GRANTS: Readonly<Record<string, readonly string[]>> = {
     "purchase.purchase_order.edit",
     "purchase.purchase_order.confirm",
     "purchase.purchase_order.cancel",
+    "purchase.goods_receipt.view",
+    "purchase.goods_receipt.create",
+    "purchase.goods_receipt.inspect",
+    "purchase.goods_receipt.accept",
+    "purchase.purchase_invoice.view",
+    "purchase.purchase_invoice.create",
+    "purchase.purchase_invoice.match",
+    "purchase.purchase_invoice.post",
+    "purchase.debit_note.view",
+    "purchase.debit_note.create",
+    "purchase.debit_note.post",
+    "purchase.debit_note.apply",
+    "purchase.purchase_return.view",
+    "purchase.purchase_return.create",
+    "purchase.purchase_return.ship",
+    "purchase.purchase_return.complete",
   ],
   Accountant: [
     "purchase.vendor.view",
     "purchase.purchase_request.view",
     "purchase.purchase_order.view",
+    "purchase.goods_receipt.view",
+    "purchase.purchase_invoice.view",
+    "purchase.purchase_invoice.match",
+    "purchase.purchase_invoice.post",
+    "purchase.debit_note.view",
+    "purchase.debit_note.post",
+    "purchase.debit_note.apply",
+    "purchase.purchase_return.view",
+    "purchase.purchase_return.complete",
+  ],
+};
+
+/** Approved Banking grants per standard Role (shared/banking/permission-matrix.md, ADR-024). */
+export const BANKING_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  Accountant: [
+    "banking.bank_account.view",
+    "banking.bank_account.create",
+    "banking.bank_account.edit",
+    "banking.bank_account.deactivate",
+    "banking.receipt.view",
+    "banking.receipt.create",
+    "banking.receipt.post",
+    "banking.payment.view",
+    "banking.payment.create",
+    "banking.payment.submit",
+    "banking.payment.approve",
+    "banking.payment.post",
+    "banking.reconciliation.view",
+    "banking.reconciliation.create",
+    "banking.reconciliation.match",
+    "banking.reconciliation.complete",
+    "banking.cheque.view",
+    "banking.cheque.create",
+    "banking.cheque.clear",
+    "banking.cheque.bounce",
+    "banking.cheque.cancel",
   ],
 };
 
@@ -172,5 +224,10 @@ export async function seed(): Promise<void> {
   for (const [roleName, permissionKeys] of Object.entries(PURCHASE_GRANTS)) {
     const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
     console.log(`Role "${roleName}": granted ${granted.length} new Purchase permission(s) under dev Tenant.`);
+  }
+
+  for (const [roleName, permissionKeys] of Object.entries(BANKING_GRANTS)) {
+    const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
+    console.log(`Role "${roleName}": granted ${granted.length} new Banking permission(s) under dev Tenant.`);
   }
 }

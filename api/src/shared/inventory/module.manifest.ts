@@ -19,8 +19,10 @@ export type {
   StockReservationFailureReason,
   IssueReservedStockInput,
   IssueReservedStockResult,
+  IssueStockInput,
   ReceiveReturnedStockInput,
   ReceiveReturnedStockResult,
+  ReceiveStockInput,
 } from "./business/stock-reservation.service";
 export {
   createInventoryProductPricingContract,

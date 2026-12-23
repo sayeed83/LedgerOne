@@ -9,14 +9,21 @@ export type {
   CreateAndPostJournalEntryResult,
   JournalPostingLineInput,
 } from "./business/journal-posting-contract.service";
-export { createAccountingJournalPostingContract } from "./business/accounting.composition";
+export type {
+  IAccountingBankAccountValidationContract,
+  BankAccountGlFacts,
+} from "./business/bank-account-validation-contract.service";
+export {
+  createAccountingJournalPostingContract,
+  createAccountingBankAccountValidationContract,
+} from "./business/accounting.composition";
 
 export const accountingManifest: ModuleManifest = {
   name: "Accounting",
   description: "Owns Financial Years, Fiscal Periods, Currencies, Exchange Rates, Tax, Chart of Accounts, Journal Entries, Ledger, and Financial Reports.",
   permissions: [],
   publishes: {
-    contracts: ["IAccountingJournalPostingContract"],
+    contracts: ["IAccountingJournalPostingContract", "IAccountingBankAccountValidationContract"],
     events: [],
   },
   consumes: {

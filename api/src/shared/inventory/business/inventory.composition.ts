@@ -11,7 +11,9 @@ import {
   reserveStock,
   releaseStock,
   issueReservedStock,
+  issueStock,
   receiveReturnedStock,
+  receiveStock,
 } from "./stock-reservation.service";
 
 export function createInventoryDependencies() {
@@ -40,6 +42,8 @@ export function createInventoryStockReservationContract(): IInventoryStockReserv
     reserveStock: (input) => reserveStock(input, { repository }),
     releaseStock: (input) => releaseStock(input, { repository }),
     issueReservedStock: (input) => issueReservedStock(input, { repository, transactionRunner }),
+    issueStock: (input) => issueStock(input, { repository, transactionRunner }),
     receiveReturnedStock: (input) => receiveReturnedStock(input, { repository, transactionRunner }),
+    receiveStock: (input) => receiveStock(input, { repository, transactionRunner }),
   };
 }

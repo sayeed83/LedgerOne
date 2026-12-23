@@ -47,7 +47,18 @@ import {
   createDefaultVendorRouter,
   createDefaultPurchaseRequestRouter,
   createDefaultPurchaseOrderRouter,
+  createDefaultGoodsReceiptRouter,
+  createDefaultPurchaseInvoiceRouter,
+  createDefaultDebitNoteRouter,
+  createDefaultPurchaseReturnRouter,
 } from "./shared/purchase";
+import {
+  createDefaultBankAccountRouter,
+  createDefaultReceiptRouter,
+  createDefaultPaymentRouter,
+  createDefaultBankReconciliationRouter,
+  createDefaultChequeRouter,
+} from "./shared/banking";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
 import { ModuleManifest } from "./common/types/module-manifest.interface";
@@ -59,6 +70,7 @@ import { accountingManifest } from "./shared/accounting/module.manifest";
 import { inventoryManifest } from "./shared/inventory/module.manifest";
 import { salesManifest } from "./shared/sales/module.manifest";
 import { purchaseManifest } from "./shared/purchase/module.manifest";
+import { bankingManifest } from "./shared/banking/module.manifest";
 
 /**
  * Explicit catalog of the live modules' manifests (PROJECT_DIRECTORY.md
@@ -77,6 +89,7 @@ export const MODULE_MANIFESTS: readonly ModuleManifest[] = [
   inventoryManifest,
   salesManifest,
   purchaseManifest,
+  bankingManifest,
 ];
 
 export function registerModules(app: Express): void {
@@ -202,5 +215,68 @@ export function registerModules(app: Express): void {
     jwtAuthMiddleware,
     createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
     createDefaultPurchaseOrderRouter(),
+  );
+
+  app.use(
+    "/api/v1/goods-receipts",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultGoodsReceiptRouter(),
+  );
+
+  app.use(
+    "/api/v1/purchase-invoices",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPurchaseInvoiceRouter(),
+  );
+
+  app.use(
+    "/api/v1/debit-notes",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultDebitNoteRouter(),
+  );
+
+  app.use(
+    "/api/v1/purchase-returns",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPurchaseReturnRouter(),
+  );
+
+  app.use(
+    "/api/v1/bank-accounts",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultBankAccountRouter(),
+  );
+
+  app.use(
+    "/api/v1/receipts",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultReceiptRouter(),
+  );
+
+  app.use(
+    "/api/v1/payments",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPaymentRouter(),
+  );
+
+  app.use(
+    "/api/v1/bank-reconciliations",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultBankReconciliationRouter(),
+  );
+
+  app.use(
+    "/api/v1/cheques",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultChequeRouter(),
   );
 }

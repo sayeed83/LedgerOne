@@ -1,3 +1,10 @@
 export { VendorStatus } from "../domain/enums/vendor-status.enum";
 export { PurchaseRequestStatus } from "../domain/enums/purchase-request-status.enum";
 export { PurchaseOrderStatus } from "../domain/enums/purchase-order-status.enum";
+export { GoodsReceiptStatus } from "../domain/enums/goods-receipt-status.enum";
+export { PurchaseInvoiceStatus } from "../domain/enums/purchase-invoice-status.enum";
+export { ItcEligibility } from "../domain/enums/itc-eligibility.enum";
+export { DebitNoteStatus } from "../domain/enums/debit-note-status.enum";
+export { DebitNoteReason } from "../domain/enums/debit-note-reason.enum";
+export { PurchaseReturnStatus } from "../domain/enums/purchase-return-status.enum";
+export { PurchaseReturnReason } from "../domain/enums/purchase-return-reason.enum";

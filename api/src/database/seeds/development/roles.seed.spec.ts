@@ -1,6 +1,7 @@
-import { grantRolePermissions, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
+import { grantRolePermissions, BANKING_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
 import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
+import { bankingManifest } from "../../../shared/banking/module.manifest";
 import { buildPermission, buildRole, createFakeAuthorizationRepository } from "../../../shared/authorization/business/test-support/fixtures";
 
 const TENANT_ID = 1n;
@@ -53,7 +54,22 @@ describe("approved Price List grants (shared/sales/permission-matrix.md, ADR-009
       "purchase.vendor.view",
       "purchase.purchase_request.view",
       "purchase.purchase_order.view",
+      "purchase.goods_receipt.view",
+      "purchase.purchase_invoice.view",
+      "purchase.purchase_invoice.match",
+      "purchase.purchase_invoice.post",
+      "purchase.debit_note.view",
+      "purchase.debit_note.post",
+      "purchase.debit_note.apply",
+      "purchase.purchase_return.view",
+      "purchase.purchase_return.complete",
     ]);
+  });
+
+  it("Accountant receives all declared Banking permissions", () => {
+    expect([...(BANKING_GRANTS.Accountant ?? [])].sort()).toEqual(
+      bankingManifest.permissions.map((p) => p.permissionKey).sort(),
+    );
   });
 });
 

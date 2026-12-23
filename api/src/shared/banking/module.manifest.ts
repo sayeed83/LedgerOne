@@ -1,0 +1,171 @@
+// 03_ARCHITECTURE.md Ch.6.7 module manifest for the Banking module
+// (`shared/banking/`, mounted by module-registry.ts — ADR-024).
+import { ModuleManifest } from "../../common/types/module-manifest.interface";
+
+export const bankingManifest: ModuleManifest = {
+  name: "Banking",
+  description: "Owns Bank Accounts and cash/banking workflows (Part 7 — Banking).",
+  permissions: [
+    {
+      permissionKey: "banking.bank_account.view",
+      moduleName: "banking",
+      resource: "bank_account",
+      action: "VIEW",
+      description: "View or list Bank Accounts.",
+    },
+    {
+      permissionKey: "banking.bank_account.create",
+      moduleName: "banking",
+      resource: "bank_account",
+      action: "CREATE",
+      description: "Create a new Bank or Cash Account.",
+    },
+    {
+      permissionKey: "banking.bank_account.edit",
+      moduleName: "banking",
+      resource: "bank_account",
+      action: "EDIT",
+      description: "Update Bank Account details.",
+    },
+    {
+      permissionKey: "banking.bank_account.deactivate",
+      moduleName: "banking",
+      resource: "bank_account",
+      action: "DELETE",
+      description: "Deactivate an Active Bank Account with zero balance.",
+    },
+    {
+      permissionKey: "banking.receipt.view",
+      moduleName: "banking",
+      resource: "receipt",
+      action: "VIEW",
+      description: "View or list Receipts.",
+    },
+    {
+      permissionKey: "banking.receipt.create",
+      moduleName: "banking",
+      resource: "receipt",
+      action: "CREATE",
+      description: "Record a Draft Receipt Voucher.",
+    },
+    {
+      permissionKey: "banking.receipt.post",
+      moduleName: "banking",
+      resource: "receipt",
+      action: "APPROVE",
+      description: "Post a Draft Receipt and generate its Journal Entry.",
+    },
+    {
+      permissionKey: "banking.payment.view",
+      moduleName: "banking",
+      resource: "payment",
+      action: "VIEW",
+      description: "View or list Payments.",
+    },
+    {
+      permissionKey: "banking.payment.create",
+      moduleName: "banking",
+      resource: "payment",
+      action: "CREATE",
+      description: "Prepare a Draft Payment Voucher.",
+    },
+    {
+      permissionKey: "banking.payment.submit",
+      moduleName: "banking",
+      resource: "payment",
+      action: "EDIT",
+      description: "Submit a Payment for approval.",
+    },
+    {
+      permissionKey: "banking.payment.approve",
+      moduleName: "banking",
+      resource: "payment",
+      action: "APPROVE",
+      description: "Approve or reject a Pending Payment.",
+    },
+    {
+      permissionKey: "banking.payment.post",
+      moduleName: "banking",
+      resource: "payment",
+      action: "APPROVE",
+      description: "Post a Payment and generate its disbursement Journal Entry.",
+    },
+    {
+      permissionKey: "banking.reconciliation.view",
+      moduleName: "banking",
+      resource: "reconciliation",
+      action: "VIEW",
+      description: "View or list Bank Reconciliations.",
+    },
+    {
+      permissionKey: "banking.reconciliation.create",
+      moduleName: "banking",
+      resource: "reconciliation",
+      action: "CREATE",
+      description: "Start a Bank Reconciliation against a bank statement.",
+    },
+    {
+      permissionKey: "banking.reconciliation.match",
+      moduleName: "banking",
+      resource: "reconciliation",
+      action: "EDIT",
+      description: "Match reconciliation lines and post adjusting entries.",
+    },
+    {
+      permissionKey: "banking.reconciliation.complete",
+      moduleName: "banking",
+      resource: "reconciliation",
+      action: "APPROVE",
+      description: "Approve and finalize a Matched Bank Reconciliation.",
+    },
+    {
+      permissionKey: "banking.cheque.view",
+      moduleName: "banking",
+      resource: "cheque",
+      action: "VIEW",
+      description: "View or list Cheques.",
+    },
+    {
+      permissionKey: "banking.cheque.create",
+      moduleName: "banking",
+      resource: "cheque",
+      action: "CREATE",
+      description: "Register a Cheque linked to a Receipt or Payment.",
+    },
+    {
+      permissionKey: "banking.cheque.clear",
+      moduleName: "banking",
+      resource: "cheque",
+      action: "EDIT",
+      description: "Mark an Issued Cheque as Cleared.",
+    },
+    {
+      permissionKey: "banking.cheque.bounce",
+      moduleName: "banking",
+      resource: "cheque",
+      action: "APPROVE",
+      description: "Mark an Issued Cheque as Bounced and post reversing Journal Entry.",
+    },
+    {
+      permissionKey: "banking.cheque.cancel",
+      moduleName: "banking",
+      resource: "cheque",
+      action: "DELETE",
+      description: "Cancel an Issued Cheque and post reversing Journal Entry.",
+    },
+  ],
+  publishes: {
+    contracts: [],
+    events: [],
+  },
+  consumes: {
+    contracts: [
+      "IAuthorizationPermissionCheckContract",
+      "IAccountingBankAccountValidationContract",
+      "IAccountingJournalPostingContract",
+    ],
+    events: [],
+  },
+};
+
+export default bankingManifest;

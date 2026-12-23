@@ -44,7 +44,20 @@ export function TaxScreen() {
 
   return (
     <div>
-      <PageHeader title="Tax Groups" description="Manage Tax Groups and their Tax Rules." />
+      <PageHeader
+        title="Tax Groups"
+        description="Manage Tax Groups and their Tax Rules."
+        actions={
+          <LoadingButton
+            variant="secondary"
+            size="sm"
+            isLoading={false}
+            onClick={() => router.push("/accounting/tax/gst")}
+          >
+            GST Period Summary
+          </LoadingButton>
+        }
+      />
       <CompanyContextBar />
 
       {companyUuid && (

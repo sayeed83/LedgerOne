@@ -35,6 +35,7 @@ import { updateTaxGroupController } from "./presentation/controllers/v1/update-t
 import { listTaxGroupsController } from "./presentation/controllers/v1/list-tax-groups.controller";
 import { createTaxRuleController } from "./presentation/controllers/v1/create-tax-rule.controller";
 import { getTaxRuleController } from "./presentation/controllers/v1/get-tax-rule.controller";
+import { resolveTaxRuleController } from "./presentation/controllers/v1/resolve-tax-rule.controller";
 import { listTaxRulesController } from "./presentation/controllers/v1/list-tax-rules.controller";
 import { createAccountGroupController } from "./presentation/controllers/v1/create-account-group.controller";
 import { getAccountGroupController } from "./presentation/controllers/v1/get-account-group.controller";
@@ -62,6 +63,7 @@ import { getBalanceSheetController } from "./presentation/controllers/v1/get-bal
 import { getProfitAndLossController } from "./presentation/controllers/v1/get-profit-and-loss.controller";
 import { getCashFlowController } from "./presentation/controllers/v1/get-cash-flow.controller";
 import { getClosingReadinessController } from "./presentation/controllers/v1/get-closing-readiness.controller";
+import { getGstSummaryController } from "./presentation/controllers/v1/get-gst-summary.controller";
 
 export function createAccountingRouter(deps: AccountingDependencies): Router {
   const router = Router();
@@ -131,6 +133,7 @@ export function createAccountingRouter(deps: AccountingDependencies): Router {
   // Exchange Rate's own immutable-time-series posture.
   router.post("/tax-rules", createTaxRuleController(deps));
   router.get("/tax-rules", listTaxRulesController(deps));
+  router.get("/tax-rules/resolve", resolveTaxRuleController(deps));
   router.get("/tax-rules/:taxRuleUuid", getTaxRuleController(deps));
 
   // --- Account Group ---
@@ -219,6 +222,7 @@ export function createAccountingRouter(deps: AccountingDependencies): Router {
   router.get("/reports/profit-and-loss", getProfitAndLossController(deps));
   router.get("/reports/cash-flow", getCashFlowController(deps));
   router.get("/reports/closing-readiness", getClosingReadinessController(deps));
+  router.get("/reports/gst-summary", getGstSummaryController(deps));
 
   return router;
 }

@@ -3,6 +3,7 @@ import { MODULE_MANIFESTS } from "../../../module-registry";
 import { ModuleManifest } from "../../../common/types/module-manifest.interface";
 import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
+import { bankingManifest } from "../../../shared/banking/module.manifest";
 import { PermissionDefinitionConflictError } from "../../../shared/authorization/domain/errors/authorization.errors";
 import { PermissionAction } from "../../../shared/authorization/domain/enums/permission-action.enum";
 import { Permission } from "../../../shared/authorization/domain/entities/permission.entity";
@@ -67,6 +68,46 @@ const APPROVED_PURCHASE_PERMISSIONS: Record<string, PermissionAction> = {
   "purchase.purchase_order.edit": PermissionAction.Edit,
   "purchase.purchase_order.confirm": PermissionAction.Approve,
   "purchase.purchase_order.cancel": PermissionAction.Delete,
+  "purchase.goods_receipt.view": PermissionAction.View,
+  "purchase.goods_receipt.create": PermissionAction.Create,
+  "purchase.goods_receipt.inspect": PermissionAction.Approve,
+  "purchase.goods_receipt.accept": PermissionAction.Approve,
+  "purchase.purchase_invoice.view": PermissionAction.View,
+  "purchase.purchase_invoice.create": PermissionAction.Create,
+  "purchase.purchase_invoice.match": PermissionAction.Edit,
+  "purchase.purchase_invoice.post": PermissionAction.Approve,
+  "purchase.debit_note.view": PermissionAction.View,
+  "purchase.debit_note.create": PermissionAction.Create,
+  "purchase.debit_note.post": PermissionAction.Approve,
+  "purchase.debit_note.apply": PermissionAction.Approve,
+  "purchase.purchase_return.view": PermissionAction.View,
+  "purchase.purchase_return.create": PermissionAction.Create,
+  "purchase.purchase_return.ship": PermissionAction.Approve,
+  "purchase.purchase_return.complete": PermissionAction.Approve,
+};
+
+const APPROVED_BANKING_PERMISSIONS: Record<string, PermissionAction> = {
+  "banking.bank_account.view": PermissionAction.View,
+  "banking.bank_account.create": PermissionAction.Create,
+  "banking.bank_account.edit": PermissionAction.Edit,
+  "banking.bank_account.deactivate": PermissionAction.Delete,
+  "banking.receipt.view": PermissionAction.View,
+  "banking.receipt.create": PermissionAction.Create,
+  "banking.receipt.post": PermissionAction.Approve,
+  "banking.payment.view": PermissionAction.View,
+  "banking.payment.create": PermissionAction.Create,
+  "banking.payment.submit": PermissionAction.Edit,
+  "banking.payment.approve": PermissionAction.Approve,
+  "banking.payment.post": PermissionAction.Approve,
+  "banking.reconciliation.view": PermissionAction.View,
+  "banking.reconciliation.create": PermissionAction.Create,
+  "banking.reconciliation.match": PermissionAction.Edit,
+  "banking.reconciliation.complete": PermissionAction.Approve,
+  "banking.cheque.view": PermissionAction.View,
+  "banking.cheque.create": PermissionAction.Create,
+  "banking.cheque.clear": PermissionAction.Edit,
+  "banking.cheque.bounce": PermissionAction.Approve,
+  "banking.cheque.cancel": PermissionAction.Delete,
 };
 
 /** An in-memory permission store behind the fake repository, so repeated runs see earlier registrations. */
@@ -99,7 +140,7 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
   });
 
   it("no other catalogued module declares any permission yet", () => {
-    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest)) {
+    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest)) {
       expect(manifest.permissions).toEqual([]);
     }
   });
@@ -107,6 +148,11 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
   it("Purchase declares exactly the approved Vendor permissions", () => {
     const declared = Object.fromEntries(purchaseManifest.permissions.map((p) => [p.permissionKey, p.action]));
     expect(declared).toEqual(APPROVED_PURCHASE_PERMISSIONS);
+  });
+
+  it("Banking declares exactly the approved Bank Account permissions", () => {
+    const declared = Object.fromEntries(bankingManifest.permissions.map((p) => [p.permissionKey, p.action]));
+    expect(declared).toEqual(APPROVED_BANKING_PERMISSIONS);
   });
 });
 
@@ -119,10 +165,11 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
     const expectedKeys = [
       ...Object.keys(APPROVED_PRICE_LIST_PERMISSIONS),
       ...Object.keys(APPROVED_PURCHASE_PERMISSIONS),
+      ...Object.keys(APPROVED_BANKING_PERMISSIONS),
     ];
     expect(registered.sort()).toEqual(expectedKeys.sort());
     expect([...store.keys()].sort()).toEqual(expectedKeys.sort());
-    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS })) {
+    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS })) {
       expect(store.get(key)?.action).toBe(action);
     }
   });
@@ -135,7 +182,7 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
     await registerManifestPermissions(MODULE_MANIFESTS, deps);
 
     expect(deps.repository.createPermission).not.toHaveBeenCalled();
-    expect(store.size).toBe(55);
+    expect(store.size).toBe(92);
   });
 
   it("fails loudly on a conflicting existing definition instead of overwriting it", async () => {

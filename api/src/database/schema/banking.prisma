@@ -1,0 +1,412 @@
+// Banking module — Prisma schema (00_BUSINESS_RULES.md Part 7 — Banking).
+// Standards: 06_DATABASE_STANDARDS.md (MT-001, FK-002, SD-004).
+
+/// Bank Account lifecycle (00_BUSINESS_RULES.md Ch.61.5, ADR-024).
+enum BankAccountStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("bank_account_status")
+}
+
+/// Bank Account classification (00_BUSINESS_RULES.md Ch.61.1, §61.11, §61.12, ADR-024).
+enum BankAccountType {
+  CHECKING
+  SAVINGS
+  PETTY_CASH
+
+  @@map("bank_account_type")
+}
+
+/// Company-owned record of a real-world bank or cash account mapped 1:1 to an
+/// Asset-type posting Account in Accounting (Ch.61, BNK-001–BNK-003, ADR-024).
+/// No hard-delete route exists — accounts are deactivated (BNK-002).
+model BankAccount {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  /// Cross-module reference to Organization's `companies.uuid` (FK-002).
+  companyUuid  String @db.Char(36) @map("company_uuid")
+  /// Cross-module reference to Accounting's `accounts.uuid` — strict 1:1 per Tenant (BNK-001).
+  accountUuid  String @db.Char(36) @map("account_uuid")
+  /// Cross-module reference to Accounting's `currencies.uuid` (Ch.61.8).
+  currencyUuid String @db.Char(36) @map("currency_uuid")
+
+  accountName   String          @db.VarChar(120) @map("account_name")
+  bankName      String          @db.VarChar(120) @map("bank_name")
+  accountType   BankAccountType @default(CHECKING) @map("account_type")
+  /// Restricted sensitivity — masked in standard API responses (`BNK-003`).
+  accountNumber String          @db.VarChar(64) @map("account_number")
+  routingCode   String?         @db.VarChar(64) @map("routing_code")
+  branchName    String?         @db.VarChar(120) @map("branch_name")
+  notes         String?         @db.Text @map("notes")
+
+  status        BankAccountStatus @default(ACTIVE) @map("status")
+  deactivatedAt DateTime?         @db.DateTime(3) @map("deactivated_at")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([tenantId, accountUuid], map: "uq_bank_accounts_tenant_account")
+  @@unique([tenantId, companyUuid, accountName], map: "uq_bank_accounts_tenant_company_name")
+  @@index([tenantId, companyUuid], map: "idx_bank_accounts_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_bank_accounts_tenant_company_status")
+  receipts        Receipt[]
+  payments        Payment[]
+  reconciliations BankReconciliation[]
+  cheques         Cheque[]
+  @@map("bank_accounts")
+}
+
+/// Receipt Voucher lifecycle (00_BUSINESS_RULES.md Ch.62.5, ADR-025).
+enum ReceiptStatus {
+  DRAFT
+  POSTED
+
+  @@map("receipt_status")
+}
+
+/// Source classification of incoming funds (00_BUSINESS_RULES.md Ch.62.3, §62.12, ADR-025).
+enum ReceiptSourceType {
+  CUSTOMER
+  OTHER
+
+  @@map("receipt_source_type")
+}
+
+/// Payment instrument for Receipts (00_BUSINESS_RULES.md Ch.62.6, ADR-025).
+enum ReceiptPaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CHEQUE
+  CARD
+  OTHER
+
+  @@map("receipt_payment_method")
+}
+
+/// Incoming funds voucher into an Active Bank Account (Ch.62, RCP-001–RCP-003, ADR-025).
+model Receipt {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid   String      @db.Char(36) @map("company_uuid")
+  bankAccountId BigInt      @db.UnsignedBigInt @map("bank_account_id")
+  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  receiptNumber String               @db.VarChar(50) @map("receipt_number")
+  receiptDate   DateTime             @db.DateTime(3) @map("receipt_date")
+  currencyUuid  String               @db.Char(36) @map("currency_uuid")
+  sourceType    ReceiptSourceType    @map("source_type")
+  /// Cross-module FK-002 to Sales' `customers.uuid` when sourceType is CUSTOMER.
+  customerUuid  String?              @db.Char(36) @map("customer_uuid")
+  /// Cross-module FK-002 to Accounting's `accounts.uuid` credited on post (AR or Income/Other, RCP-003).
+  counterAccountUuid String          @db.Char(36) @map("counter_account_uuid")
+  /// Optional cross-module FK-002 reserved for Sales Collections (Ch.53).
+  collectionUuid String?             @db.Char(36) @map("collection_uuid")
+  paymentMethod ReceiptPaymentMethod @map("payment_method")
+  amount        Decimal              @db.Decimal(20, 4) @map("amount")
+
+  referenceNumber  String?       @db.VarChar(100) @map("reference_number")
+  notes            String?       @db.Text @map("notes")
+  status           ReceiptStatus @default(DRAFT) @map("status")
+  /// Cross-module FK-002 to Accounting's `journal_entries.uuid`, populated on post (RCP-003).
+  journalEntryUuid String?       @db.Char(36) @map("journal_entry_uuid")
+  postedAt         DateTime?     @db.DateTime(3) @map("posted_at")
+  /// Reserved for Bank Reconciliation (Ch.64).
+  reconciledAt     DateTime?     @db.DateTime(3) @map("reconciled_at")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  allocations ReceiptAllocation[]
+  cheque      Cheque?
+
+  @@unique([tenantId, companyUuid, receiptNumber], map: "uq_receipts_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_receipts_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_receipts_tenant_company_status")
+  @@index([bankAccountId], map: "idx_receipts_bank_account_id")
+  @@map("receipts")
+}
+
+/// Optional allocation of a Customer-sourced Receipt against Sales Invoices (RCP-002).
+model ReceiptAllocation {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  receiptId       BigInt  @db.UnsignedBigInt @map("receipt_id")
+  receipt         Receipt @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  /// Cross-module FK-002 to Sales' `invoices.uuid`.
+  invoiceUuid     String  @db.Char(36) @map("invoice_uuid")
+  allocatedAmount Decimal @db.Decimal(20, 4) @map("allocated_amount")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([receiptId, invoiceUuid], map: "uq_receipt_allocations_receipt_invoice")
+  @@index([receiptId], map: "idx_receipt_allocations_receipt_id")
+  @@map("receipt_allocations")
+}
+
+/// Payment Voucher lifecycle (00_BUSINESS_RULES.md Ch.63.5, ADR-026).
+enum PaymentStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  POSTED
+
+  @@map("payment_status")
+}
+
+/// Recipient classification for outgoing Payments (00_BUSINESS_RULES.md Ch.63.3, ADR-026).
+enum PaymentRecipientType {
+  VENDOR
+  EMPLOYEE
+  OTHER
+
+  @@map("payment_recipient_type")
+}
+
+/// Outgoing funds voucher from an Active Bank Account (Ch.63, PAY-001–PAY-004, ADR-026).
+model Payment {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid   String      @db.Char(36) @map("company_uuid")
+  bankAccountId BigInt      @db.UnsignedBigInt @map("bank_account_id")
+  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  paymentNumber      String               @db.VarChar(50) @map("payment_number")
+  paymentDate        DateTime             @db.DateTime(3) @map("payment_date")
+  currencyUuid       String               @db.Char(36) @map("currency_uuid")
+  recipientType      PaymentRecipientType @map("recipient_type")
+  /// Cross-module FK-002 to Purchase's `vendors.uuid` when recipientType is VENDOR.
+  vendorUuid         String?              @db.Char(36) @map("vendor_uuid")
+  /// Cross-module FK-002 reserved for HR/Payroll Employees (Ch.75).
+  employeeUuid       String?              @db.Char(36) @map("employee_uuid")
+  /// Cross-module FK-002 to Accounting's `accounts.uuid` debited on post (AP or Expense/Other).
+  counterAccountUuid String               @db.Char(36) @map("counter_account_uuid")
+  paymentMethod      ReceiptPaymentMethod @map("payment_method")
+  amount             Decimal              @db.Decimal(20, 4) @map("amount")
+  allowOverdraft     Boolean              @default(false) @map("allow_overdraft")
+  requiresApproval   Boolean              @default(false) @map("requires_approval")
+
+  /// Server-derived initiator identity for PAY-004 / APR-002 self-approval prevention.
+  initiatorUserUuid String        @db.Char(36) @map("initiator_user_uuid")
+  approverUserUuid  String?       @db.Char(36) @map("approver_user_uuid")
+  rejectionReason   String?       @db.VarChar(500) @map("rejection_reason")
+  referenceNumber   String?       @db.VarChar(100) @map("reference_number")
+  notes             String?       @db.Text @map("notes")
+  status            PaymentStatus @default(DRAFT) @map("status")
+  /// Cross-module FK-002 to Accounting's `journal_entries.uuid`, populated on post.
+  journalEntryUuid  String?       @db.Char(36) @map("journal_entry_uuid")
+  submittedAt       DateTime?     @db.DateTime(3) @map("submitted_at")
+  decidedAt         DateTime?     @db.DateTime(3) @map("decided_at")
+  postedAt          DateTime?     @db.DateTime(3) @map("posted_at")
+  /// Reserved for Bank Reconciliation (Ch.64).
+  reconciledAt      DateTime?     @db.DateTime(3) @map("reconciled_at")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  allocations PaymentAllocation[]
+  cheque      Cheque?
+
+  @@unique([tenantId, companyUuid, paymentNumber], map: "uq_payments_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_payments_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_payments_tenant_company_status")
+  @@index([bankAccountId], map: "idx_payments_bank_account_id")
+  @@map("payments")
+}
+
+/// Optional allocation of a Vendor-directed Payment against Purchase Invoices (PAY-002).
+model PaymentAllocation {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  paymentId           BigInt  @db.UnsignedBigInt @map("payment_id")
+  payment             Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  /// Cross-module FK-002 to Purchase's `purchase_invoices.uuid`.
+  purchaseInvoiceUuid String  @db.Char(36) @map("purchase_invoice_uuid")
+  allocatedAmount     Decimal @db.Decimal(20, 4) @map("allocated_amount")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([paymentId, purchaseInvoiceUuid], map: "uq_payment_allocations_payment_invoice")
+  @@index([paymentId], map: "idx_payment_allocations_payment_id")
+  @@map("payment_allocations")
+}
+
+/// Bank Reconciliation lifecycle (00_BUSINESS_RULES.md Ch.64.5, ADR-027).
+enum BankReconciliationStatus {
+  IN_PROGRESS
+  MATCHED
+  COMPLETED
+
+  @@map("bank_reconciliation_status")
+}
+
+/// Line classification on a Bank Reconciliation (Ch.64.3, §64.11–§64.12, ADR-027).
+enum BankReconciliationLineType {
+  RECEIPT
+  PAYMENT
+  BANK_FEE
+  INTEREST
+  TIMING_DIFFERENCE
+  ADJUSTMENT
+
+  @@map("bank_reconciliation_line_type")
+}
+
+/// Periodic reconciliation of a Bank Account's Ledger balance against a bank
+/// statement (Ch.64, REC-001–REC-003, ADR-027).
+model BankReconciliation {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid      String      @db.Char(36) @map("company_uuid")
+  bankAccountId    BigInt      @db.UnsignedBigInt @map("bank_account_id")
+  bankAccount      BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  /// Optional cross-module FK-002 to Accounting's `fiscal_periods.uuid` (REC-001).
+  fiscalPeriodUuid String?     @db.Char(36) @map("fiscal_period_uuid")
+
+  statementDate          DateTime                 @db.DateTime(3) @map("statement_date")
+  statementEndingBalance Decimal                  @db.Decimal(20, 4) @map("statement_ending_balance")
+  systemBalance          Decimal                  @db.Decimal(20, 4) @map("system_balance")
+  adjustedSystemBalance  Decimal                  @db.Decimal(20, 4) @map("adjusted_system_balance")
+  timingDifferenceTotal  Decimal                  @default(0) @db.Decimal(20, 4) @map("timing_difference_total")
+  differenceAmount       Decimal                  @db.Decimal(20, 4) @map("difference_amount")
+  status                 BankReconciliationStatus @default(IN_PROGRESS) @map("status")
+
+  /// Server-derived preparer identity — cannot approve/complete own reconciliation (REC-003, §64.13).
+  preparedByUserUuid String    @db.Char(36) @map("prepared_by_user_uuid")
+  approvedByUserUuid String?   @db.Char(36) @map("approved_by_user_uuid")
+  matchedAt          DateTime? @db.DateTime(3) @map("matched_at")
+  completedAt        DateTime? @db.DateTime(3) @map("completed_at")
+  notes              String?   @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines BankReconciliationLine[]
+
+  @@index([tenantId, companyUuid], map: "idx_bank_reconciliations_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_bank_reconciliations_tenant_company_status")
+  @@index([bankAccountId], map: "idx_bank_reconciliations_bank_account_id")
+  @@map("bank_reconciliations")
+}
+
+/// Matched item, timing difference, or adjusting item on a Bank Reconciliation.
+model BankReconciliationLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  reconciliationId BigInt                     @db.UnsignedBigInt @map("reconciliation_id")
+  reconciliation   BankReconciliation         @relation(fields: [reconciliationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  lineType         BankReconciliationLineType @map("line_type")
+  /// Optional Receipt or Payment UUID matched by this line.
+  referenceUuid    String?                    @db.Char(36) @map("reference_uuid")
+  description      String                     @db.VarChar(255) @map("description")
+  /// Signed amount (e.g. -150.0000 for a bank service fee).
+  amount           Decimal                    @db.Decimal(20, 4) @map("amount")
+  isCleared        Boolean                    @default(false) @map("is_cleared")
+  /// Cross-module FK-002 to Accounting's `journal_entries.uuid`, set when an adjusting entry is posted.
+  journalEntryUuid String?                    @db.Char(36) @map("journal_entry_uuid")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([reconciliationId], map: "idx_bank_reconciliation_lines_reconciliation_id")
+  @@map("bank_reconciliation_lines")
+}
+
+/// Cheque lifecycle (00_BUSINESS_RULES.md Ch.65.5, ADR-028).
+enum ChequeStatus {
+  ISSUED
+  CLEARED
+  BOUNCED
+  CANCELLED
+
+  @@map("cheque_status")
+}
+
+/// Cheque direction relative to the Company (Ch.65.1/65.6, ADR-028).
+enum ChequeDirection {
+  INCOMING
+  OUTGOING
+
+  @@map("cheque_direction")
+}
+
+/// Individually tracked Cheque instrument linked 1:1 to either a Receipt or
+/// a Payment (Ch.65, CHQ-001–CHQ-003, ADR-028). Cheque number is unique per Bank Account.
+model Cheque {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid   String      @db.Char(36) @map("company_uuid")
+  bankAccountId BigInt      @db.UnsignedBigInt @map("bank_account_id")
+  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  receiptId     BigInt?     @unique(map: "uq_cheques_receipt_id") @db.UnsignedBigInt @map("receipt_id")
+  receipt       Receipt?    @relation(fields: [receiptId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  paymentId     BigInt?     @unique(map: "uq_cheques_payment_id") @db.UnsignedBigInt @map("payment_id")
+  payment       Payment?    @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  chequeNumber      String          @db.VarChar(50) @map("cheque_number")
+  direction         ChequeDirection @map("direction")
+  issueDate         DateTime        @db.DateTime(3) @map("issue_date")
+  /// Optional future clearing expectation for post-dated cheques (§65.12).
+  expectedClearDate DateTime?       @db.DateTime(3) @map("expected_clear_date")
+  amount            Decimal         @db.Decimal(20, 4) @map("amount")
+  status            ChequeStatus    @default(ISSUED) @map("status")
+
+  clearedAt                DateTime? @db.DateTime(3) @map("cleared_at")
+  bouncedAt                DateTime? @db.DateTime(3) @map("bounced_at")
+  cancelledAt              DateTime? @db.DateTime(3) @map("cancelled_at")
+  /// Cross-module FK-002 to Accounting's `journal_entries.uuid`, populated on bounce/cancel (CHQ-002/CHQ-003).
+  reversalJournalEntryUuid String?   @db.Char(36) @map("reversal_journal_entry_uuid")
+  reason                   String?   @db.VarChar(255) @map("reason")
+  notes                    String?   @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([tenantId, bankAccountId, chequeNumber], map: "uq_cheques_tenant_bank_number")
+  @@index([tenantId, companyUuid], map: "idx_cheques_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_cheques_tenant_company_status")
+  @@map("cheques")
+}

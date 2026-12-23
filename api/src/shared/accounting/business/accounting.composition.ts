@@ -20,6 +20,11 @@ import {
   IAccountingJournalPostingContract,
   createAndPostJournalEntry,
 } from "./journal-posting-contract.service";
+import {
+  IAccountingBankAccountValidationContract,
+  getAccountFacts,
+  isCurrencyActive,
+} from "./bank-account-validation-contract.service";
 
 export function createAccountingDependencies() {
   return {
@@ -39,5 +44,14 @@ export function createAccountingJournalPostingContract(): IAccountingJournalPost
   const deps = createAccountingDependencies();
   return {
     createAndPostJournalEntry: (input) => createAndPostJournalEntry(input, deps),
+  };
+}
+
+/** Factory for Accounting's published Bank Account validation contract (ADR-024 §2). */
+export function createAccountingBankAccountValidationContract(): IAccountingBankAccountValidationContract {
+  const deps = createAccountingDependencies();
+  return {
+    getAccountFacts: (input) => getAccountFacts(input, deps),
+    isCurrencyActive: (currencyUuid) => isCurrencyActive(currencyUuid, deps),
   };
 }

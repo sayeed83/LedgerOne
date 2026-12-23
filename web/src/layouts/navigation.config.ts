@@ -43,6 +43,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { label: "Currency", href: "/accounting/currencies", icon: CoinsIcon, group: "Accounting" },
   { label: "Exchange Rates", href: "/accounting/exchange-rates", icon: ArrowsRightLeftIcon, group: "Accounting" },
   { label: "Tax", href: "/accounting/tax", icon: PercentIcon, group: "Accounting" },
+  { label: "GST Summary", href: "/accounting/tax/gst", icon: PercentIcon, group: "Accounting" },
   { label: "Chart of Accounts", href: "/accounting/chart-of-accounts", icon: LayersIcon, group: "Accounting" },
   { label: "Journal Entries", href: "/accounting/journal-entries", icon: BookOpenIcon, group: "Accounting" },
   { label: "Ledger", href: "/accounting/ledger", icon: ListIcon, group: "Accounting" },
@@ -68,6 +69,15 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { label: "Vendors", href: "/vendors", icon: BuildingIcon, group: "Purchase" },
   { label: "Purchase Requests", href: "/purchase-requests", icon: BookOpenIcon, group: "Purchase" },
   { label: "Purchase Orders", href: "/purchase-orders", icon: ListIcon, group: "Purchase" },
+  { label: "Goods Receipts", href: "/goods-receipts", icon: ArrowsRightLeftIcon, group: "Purchase" },
+  { label: "Purchase Invoices", href: "/purchase-invoices", icon: BookOpenIcon, group: "Purchase" },
+  { label: "Debit Notes", href: "/debit-notes", icon: ArrowsRightLeftIcon, group: "Purchase" },
+  { label: "Purchase Returns", href: "/purchase-returns", icon: ArrowsRightLeftIcon, group: "Purchase" },
+  { label: "Bank Accounts", href: "/bank-accounts", icon: BuildingIcon, group: "Banking" },
+  { label: "Receipts", href: "/receipts", icon: CoinsIcon, group: "Banking" },
+  { label: "Payments", href: "/payments", icon: ArrowsRightLeftIcon, group: "Banking" },
+  { label: "Reconciliation", href: "/bank-reconciliations", icon: ShieldCheckIcon, group: "Banking" },
+  { label: "Cheques", href: "/cheques", icon: BookOpenIcon, group: "Banking" },
 ];
 
 // One icon per group header — deliberately distinct from any single item's
@@ -79,6 +89,7 @@ const GROUP_ICONS: Record<string, (props: IconProps) => JSX.Element> = {
   Inventory: LayersIcon,
   Sales: UsersIcon,
   Purchase: BuildingIcon,
+  Banking: CoinsIcon,
 };
 
 export interface NavLinkEntry {
@@ -337,6 +348,51 @@ export function getBreadcrumbTrail(pathname: string): BreadcrumbItem[] {
 
   if (pathname.startsWith("/purchase-orders/")) {
     trail.push({ label: "Purchase Orders", href: "/purchase-orders" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/goods-receipts/")) {
+    trail.push({ label: "Goods Receipts", href: "/goods-receipts" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/purchase-invoices/")) {
+    trail.push({ label: "Purchase Invoices", href: "/purchase-invoices" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/debit-notes/")) {
+    trail.push({ label: "Debit Notes", href: "/debit-notes" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/purchase-returns/")) {
+    trail.push({ label: "Purchase Returns", href: "/purchase-returns" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/bank-accounts/")) {
+    trail.push({ label: "Bank Accounts", href: "/bank-accounts" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/receipts/")) {
+    trail.push({ label: "Receipts", href: "/receipts" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/payments/")) {
+    trail.push({ label: "Payments", href: "/payments" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/bank-reconciliations/")) {
+    trail.push({ label: "Reconciliation", href: "/bank-reconciliations" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/cheques/")) {
+    trail.push({ label: "Cheques", href: "/cheques" });
     trail.push({ label: "Details", href: pathname });
   }
 

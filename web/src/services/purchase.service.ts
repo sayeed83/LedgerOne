@@ -1,10 +1,22 @@
 import type {
+  CreateGoodsReceiptDto,
+  CreateDebitNoteDto,
+  CreatePurchaseInvoiceDto,
   CreatePurchaseOrderDto,
   CreatePurchaseOrderFromRequestDto,
   CreatePurchaseRequestDto,
+  CreatePurchaseReturnDto,
   CreateVendorRequestDto,
+  CompletePurchaseReturnDto,
+  DebitNoteResponseDto,
+  GoodsReceiptResponseDto,
+  InspectGoodsReceiptDto,
+  PostDebitNoteDto,
+  PostPurchaseInvoiceDto,
+  PurchaseInvoiceResponseDto,
   PurchaseOrderResponseDto,
   PurchaseRequestResponseDto,
+  PurchaseReturnResponseDto,
   UpdateVendorBankingRequestDto,
   UpdateVendorRequestDto,
   UpdateVendorStatusRequestDto,
@@ -144,6 +156,166 @@ export async function confirmPurchaseOrder(purchaseOrderUuid: string): Promise<P
 export async function cancelPurchaseOrder(purchaseOrderUuid: string): Promise<PurchaseOrderResponseDto> {
   const response = await apiClient.post<Envelope<PurchaseOrderResponseDto>>(
     `/purchase-orders/${purchaseOrderUuid}/cancel`,
+  );
+  return response.data.data;
+}
+
+// --- Goods Receipts --- (resource-named mount at `/api/v1/goods-receipts`, ADR-020)
+
+export async function listGoodsReceiptsByCompany(
+  companyUuid: string,
+  purchaseOrderUuid?: string,
+): Promise<GoodsReceiptResponseDto[]> {
+  const response = await apiClient.get<Envelope<GoodsReceiptResponseDto[]>>("/goods-receipts", {
+    params: purchaseOrderUuid ? { companyUuid, purchaseOrderUuid } : { companyUuid },
+  });
+  return response.data.data;
+}
+
+export async function getGoodsReceipt(goodsReceiptUuid: string): Promise<GoodsReceiptResponseDto> {
+  const response = await apiClient.get<Envelope<GoodsReceiptResponseDto>>(`/goods-receipts/${goodsReceiptUuid}`);
+  return response.data.data;
+}
+
+export async function createGoodsReceipt(payload: CreateGoodsReceiptDto): Promise<GoodsReceiptResponseDto> {
+  const response = await apiClient.post<Envelope<GoodsReceiptResponseDto>>("/goods-receipts", payload);
+  return response.data.data;
+}
+
+export async function inspectGoodsReceipt(
+  goodsReceiptUuid: string,
+  payload: InspectGoodsReceiptDto,
+): Promise<GoodsReceiptResponseDto> {
+  const response = await apiClient.post<Envelope<GoodsReceiptResponseDto>>(
+    `/goods-receipts/${goodsReceiptUuid}/inspect`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function acceptGoodsReceipt(goodsReceiptUuid: string): Promise<GoodsReceiptResponseDto> {
+  const response = await apiClient.post<Envelope<GoodsReceiptResponseDto>>(
+    `/goods-receipts/${goodsReceiptUuid}/accept`,
+  );
+  return response.data.data;
+}
+
+// --- Purchase Invoices --- (resource-named mount at `/api/v1/purchase-invoices`, ADR-021)
+
+export async function listPurchaseInvoicesByCompany(
+  companyUuid: string,
+  purchaseOrderUuid?: string,
+): Promise<PurchaseInvoiceResponseDto[]> {
+  const response = await apiClient.get<Envelope<PurchaseInvoiceResponseDto[]>>("/purchase-invoices", {
+    params: purchaseOrderUuid ? { companyUuid, purchaseOrderUuid } : { companyUuid },
+  });
+  return response.data.data;
+}
+
+export async function getPurchaseInvoice(purchaseInvoiceUuid: string): Promise<PurchaseInvoiceResponseDto> {
+  const response = await apiClient.get<Envelope<PurchaseInvoiceResponseDto>>(`/purchase-invoices/${purchaseInvoiceUuid}`);
+  return response.data.data;
+}
+
+export async function createPurchaseInvoice(payload: CreatePurchaseInvoiceDto): Promise<PurchaseInvoiceResponseDto> {
+  const response = await apiClient.post<Envelope<PurchaseInvoiceResponseDto>>("/purchase-invoices", payload);
+  return response.data.data;
+}
+
+export async function matchPurchaseInvoice(purchaseInvoiceUuid: string): Promise<PurchaseInvoiceResponseDto> {
+  const response = await apiClient.post<Envelope<PurchaseInvoiceResponseDto>>(
+    `/purchase-invoices/${purchaseInvoiceUuid}/match`,
+  );
+  return response.data.data;
+}
+
+export async function postPurchaseInvoice(
+  purchaseInvoiceUuid: string,
+  payload: PostPurchaseInvoiceDto,
+): Promise<PurchaseInvoiceResponseDto> {
+  const response = await apiClient.post<Envelope<PurchaseInvoiceResponseDto>>(
+    `/purchase-invoices/${purchaseInvoiceUuid}/post`,
+    payload,
+  );
+  return response.data.data;
+}
+
+// --- Debit Notes --- (resource-named mount at `/api/v1/debit-notes`, ADR-022)
+
+export async function listDebitNotesByCompany(
+  companyUuid: string,
+  purchaseInvoiceUuid?: string,
+): Promise<DebitNoteResponseDto[]> {
+  const response = await apiClient.get<Envelope<DebitNoteResponseDto[]>>("/debit-notes", {
+    params: purchaseInvoiceUuid ? { companyUuid, purchaseInvoiceUuid } : { companyUuid },
+  });
+  return response.data.data;
+}
+
+export async function getDebitNote(debitNoteUuid: string): Promise<DebitNoteResponseDto> {
+  const response = await apiClient.get<Envelope<DebitNoteResponseDto>>(`/debit-notes/${debitNoteUuid}`);
+  return response.data.data;
+}
+
+export async function createDebitNote(payload: CreateDebitNoteDto): Promise<DebitNoteResponseDto> {
+  const response = await apiClient.post<Envelope<DebitNoteResponseDto>>("/debit-notes", payload);
+  return response.data.data;
+}
+
+export async function postDebitNote(
+  debitNoteUuid: string,
+  payload: PostDebitNoteDto,
+): Promise<DebitNoteResponseDto> {
+  const response = await apiClient.post<Envelope<DebitNoteResponseDto>>(
+    `/debit-notes/${debitNoteUuid}/post`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function applyDebitNote(debitNoteUuid: string): Promise<DebitNoteResponseDto> {
+  const response = await apiClient.post<Envelope<DebitNoteResponseDto>>(
+    `/debit-notes/${debitNoteUuid}/apply`,
+  );
+  return response.data.data;
+}
+
+// --- Purchase Returns --- (resource-named mount at `/api/v1/purchase-returns`, ADR-023)
+
+export async function listPurchaseReturnsByCompany(
+  companyUuid: string,
+  goodsReceiptUuid?: string,
+): Promise<PurchaseReturnResponseDto[]> {
+  const response = await apiClient.get<Envelope<PurchaseReturnResponseDto[]>>("/purchase-returns", {
+    params: goodsReceiptUuid ? { companyUuid, goodsReceiptUuid } : { companyUuid },
+  });
+  return response.data.data;
+}
+
+export async function getPurchaseReturn(purchaseReturnUuid: string): Promise<PurchaseReturnResponseDto> {
+  const response = await apiClient.get<Envelope<PurchaseReturnResponseDto>>(`/purchase-returns/${purchaseReturnUuid}`);
+  return response.data.data;
+}
+
+export async function createPurchaseReturn(payload: CreatePurchaseReturnDto): Promise<PurchaseReturnResponseDto> {
+  const response = await apiClient.post<Envelope<PurchaseReturnResponseDto>>("/purchase-returns", payload);
+  return response.data.data;
+}
+
+export async function shipPurchaseReturn(purchaseReturnUuid: string): Promise<PurchaseReturnResponseDto> {
+  const response = await apiClient.post<Envelope<PurchaseReturnResponseDto>>(
+    `/purchase-returns/${purchaseReturnUuid}/ship`,
+  );
+  return response.data.data;
+}
+
+export async function completePurchaseReturn(
+  purchaseReturnUuid: string,
+  payload: CompletePurchaseReturnDto,
+): Promise<PurchaseReturnResponseDto> {
+  const response = await apiClient.post<Envelope<PurchaseReturnResponseDto>>(
+    `/purchase-returns/${purchaseReturnUuid}/complete`,
+    payload,
   );
   return response.data.data;
 }

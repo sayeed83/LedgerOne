@@ -59,7 +59,10 @@ model Vendor {
   @@unique([companyUuid, name, deletedAt], map: "uq_vendors_company_name_deleted_at")
   @@index([tenantId, companyUuid], map: "idx_vendors_tenant_company")
   @@index([tenantId, companyUuid, status], map: "idx_vendors_tenant_company_status")
-  purchaseOrders PurchaseOrder[]
+  purchaseOrders   PurchaseOrder[]
+  purchaseInvoices PurchaseInvoice[]
+  debitNotes       DebitNote[]
+  purchaseReturns  PurchaseReturn[]
   @@map("vendors")
 }
 
@@ -176,7 +179,9 @@ model PurchaseOrder {
   updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
   deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
 
-  lines PurchaseOrderLine[]
+  lines            PurchaseOrderLine[]
+  goodsReceipts    GoodsReceipt[]
+  purchaseInvoices PurchaseInvoice[]
 
   @@unique([tenantId, companyUuid, orderNumber], map: "uq_purchase_orders_tenant_company_number")
   @@index([tenantId, companyUuid], map: "idx_purchase_orders_tenant_company")
@@ -209,5 +214,389 @@ model PurchaseOrderLine {
   deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
 
   @@index([purchaseOrderId], map: "idx_purchase_order_lines_purchase_order_id")
+  goodsReceiptLines    GoodsReceiptLine[]
+  purchaseInvoiceLines PurchaseInvoiceLine[]
   @@map("purchase_order_lines")
+}
+
+/// Goods Receipt lifecycle (00_BUSINESS_RULES.md Ch.57.5, ADR-020).
+enum GoodsReceiptStatus {
+  RECEIVED
+  INSPECTED
+  ACCEPTED
+  REJECTED
+
+  @@map("goods_receipt_status")
+}
+
+/// Physical receiving event transferring ordered goods from a Vendor against
+/// a Confirmed/Partially Received Purchase Order (Ch.57, GRC-001–GRC-004).
+model GoodsReceipt {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid     String        @db.Char(36) @map("company_uuid")
+  purchaseOrderId BigInt        @db.UnsignedBigInt @map("purchase_order_id")
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  receiptNumber String             @db.VarChar(50) @map("receipt_number")
+  receiptDate   DateTime           @db.DateTime(3) @map("receipt_date")
+  status        GoodsReceiptStatus @default(RECEIVED) @map("status")
+  inspectedAt   DateTime?          @db.DateTime(3) @map("inspected_at")
+  acceptedAt    DateTime?          @db.DateTime(3) @map("accepted_at")
+  notes         String?            @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines            GoodsReceiptLine[]
+  purchaseInvoices PurchaseInvoice[]
+  purchaseReturns  PurchaseReturn[]
+
+  @@unique([tenantId, companyUuid, receiptNumber], map: "uq_goods_receipts_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_goods_receipts_tenant_company")
+  @@index([purchaseOrderId], map: "idx_goods_receipts_purchase_order_id")
+  @@map("goods_receipts")
+}
+
+/// Received quantity per Purchase Order Line with quality inspection and Stock
+/// Movement reference (GRC-001–GRC-003, ADR-020).
+model GoodsReceiptLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  goodsReceiptId      BigInt            @db.UnsignedBigInt @map("goods_receipt_id")
+  goodsReceipt        GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrderLineId BigInt            @db.UnsignedBigInt @map("purchase_order_line_id")
+  purchaseOrderLine   PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid       String  @db.Char(36) @map("product_uuid")
+  warehouseUuid     String  @db.Char(36) @map("warehouse_uuid")
+  quantityReceived  Decimal @db.Decimal(18, 6) @map("quantity_received")
+  quantityAccepted  Decimal @default(0) @db.Decimal(18, 6) @map("quantity_accepted")
+  quantityRejected  Decimal @default(0) @db.Decimal(18, 6) @map("quantity_rejected")
+  unitCost          Decimal @db.Decimal(20, 4) @map("unit_cost")
+  batchNumber       String? @db.VarChar(100) @map("batch_number")
+  /// Cross-module FK-002 to Inventory's `stock_movements.uuid`, set on accept when quantityAccepted > 0 (GRC-002).
+  stockMovementUuid String? @db.Char(36) @map("stock_movement_uuid")
+  inspectionNotes   String? @db.VarChar(255) @map("inspection_notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([goodsReceiptId], map: "idx_goods_receipt_lines_receipt_id")
+  @@index([purchaseOrderLineId], map: "idx_goods_receipt_lines_po_line_id")
+  purchaseReturnLines PurchaseReturnLine[]
+  @@map("goods_receipt_lines")
+}
+
+/// Purchase Invoice lifecycle (00_BUSINESS_RULES.md Ch.58.5, ADR-021).
+enum PurchaseInvoiceStatus {
+  DRAFT
+  MATCHED
+  DISCREPANCY
+  POSTED
+  PARTIALLY_PAID
+  PAID
+
+  @@map("purchase_invoice_status")
+}
+
+/// Input Tax Credit eligibility (00_BUSINESS_RULES.md Ch.70, ITC-001–ITC-003, ADR-031).
+enum ItcEligibility {
+  ELIGIBLE
+  PARTIAL
+  INELIGIBLE
+
+  @@map("itc_eligibility")
+}
+
+/// Vendor bill matched via three-way match against PO and Goods Receipt
+/// (Ch.58, PIV-001–PIV-004, PO-004, ADR-021).
+model PurchaseInvoice {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid     String        @db.Char(36) @map("company_uuid")
+  vendorId        BigInt        @db.UnsignedBigInt @map("vendor_id")
+  vendor          Vendor        @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrderId BigInt        @db.UnsignedBigInt @map("purchase_order_id")
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceiptId  BigInt?       @db.UnsignedBigInt @map("goods_receipt_id")
+  goodsReceipt    GoodsReceipt? @relation(fields: [goodsReceiptId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  invoiceNumber String   @db.VarChar(50) @map("invoice_number")
+  currencyUuid  String   @db.Char(36) @map("currency_uuid")
+  postingDate   DateTime @db.DateTime(3) @map("posting_date")
+  dueDate       DateTime @db.DateTime(3) @map("due_date")
+
+  subtotalAmount Decimal @db.Decimal(20, 4) @map("subtotal_amount")
+  taxAmount      Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  totalAmount    Decimal @db.Decimal(20, 4) @map("total_amount")
+  paidAmount     Decimal @default(0) @db.Decimal(20, 4) @map("paid_amount")
+  /// Applied Debit Notes reducing net AP balance without mutating totalAmount (Ch.59, PIV-004).
+  debitedAmount  Decimal @default(0) @db.Decimal(20, 4) @map("debited_amount")
+  /// Reverse Charge self-assessment flag (Ch.69, RVC-001/RVC-002, ADR-030).
+  isReverseCharge        Boolean        @default(false) @map("is_reverse_charge")
+  /// Input Tax Credit classification & apportionment (Ch.70, ITC-001–ITC-004, ADR-031).
+  itcEligibility         ItcEligibility @default(ELIGIBLE) @map("itc_eligibility")
+  itcEligiblePercent     Decimal        @default(100) @db.Decimal(7, 4) @map("itc_eligible_percent")
+  creditableTaxAmount    Decimal        @default(0) @db.Decimal(20, 4) @map("creditable_tax_amount")
+  taxInvoiceDocumentRef  String?        @db.VarChar(100) @map("tax_invoice_document_ref")
+  isTaxDocumentCompliant Boolean        @default(true) @map("is_tax_document_compliant")
+
+  status           PurchaseInvoiceStatus @default(DRAFT) @map("status")
+  discrepancyNotes String?               @db.Text @map("discrepancy_notes")
+  /// Cross-module FK-002 to Accounting's `journal_entries.uuid` (PIV-002).
+  journalEntryUuid String?               @db.Char(36) @map("journal_entry_uuid")
+  notes            String?               @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines           PurchaseInvoiceLine[]
+  debitNotes      DebitNote[]
+  purchaseReturns PurchaseReturn[]
+
+  @@unique([tenantId, companyUuid, invoiceNumber], map: "uq_purchase_invoices_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_purchase_invoices_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_purchase_invoices_tenant_company_status")
+  @@index([purchaseOrderId], map: "idx_purchase_invoices_po_id")
+  @@index([vendorId], map: "idx_purchase_invoices_vendor_id")
+  @@index([goodsReceiptId], map: "idx_purchase_invoices_grn_id")
+  @@map("purchase_invoices")
+}
+
+/// Billed line item on a Purchase Invoice (Ch.58.3, PIV-001).
+model PurchaseInvoiceLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  purchaseInvoiceId   BigInt            @db.UnsignedBigInt @map("purchase_invoice_id")
+  purchaseInvoice     PurchaseInvoice   @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseOrderLineId BigInt            @db.UnsignedBigInt @map("purchase_order_line_id")
+  purchaseOrderLine   PurchaseOrderLine @relation(fields: [purchaseOrderLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid  String  @db.Char(36) @map("product_uuid")
+  quantity     Decimal @db.Decimal(18, 6) @map("quantity")
+  unitPrice    Decimal @db.Decimal(20, 4) @map("unit_price")
+  lineSubtotal Decimal @db.Decimal(20, 4) @map("line_subtotal")
+  taxRate      Decimal @default(0) @db.Decimal(9, 4) @map("tax_rate")
+  taxAmount    Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  lineTotal    Decimal @db.Decimal(20, 4) @map("line_total")
+  description  String? @db.VarChar(255) @map("description")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([purchaseInvoiceId], map: "idx_purchase_invoice_lines_invoice_id")
+  @@index([purchaseOrderLineId], map: "idx_purchase_invoice_lines_po_line_id")
+  debitNoteLines DebitNoteLine[]
+  @@map("purchase_invoice_lines")
+}
+
+/// Debit Note lifecycle (00_BUSINESS_RULES.md Ch.59.5, ADR-022).
+enum DebitNoteStatus {
+  DRAFT
+  POSTED
+  APPLIED
+
+  @@map("debit_note_status")
+}
+
+/// Debit Note reason code (00_BUSINESS_RULES.md Ch.59.3, §59.12, ADR-022).
+enum DebitNoteReason {
+  PURCHASE_RETURN
+  PRICE_CORRECTION
+  SHORTAGE_CLAIM
+
+  @@map("debit_note_reason")
+}
+
+/// Formal document reducing a previously Posted Purchase Invoice's AP obligation
+/// (Ch.59, DBN-001–DBN-003, ADR-022). Preserves Purchase Invoice immutability (PIV-004).
+model DebitNote {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid       String          @db.Char(36) @map("company_uuid")
+  vendorId          BigInt          @db.UnsignedBigInt @map("vendor_id")
+  vendor            Vendor          @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseInvoiceId BigInt          @db.UnsignedBigInt @map("purchase_invoice_id")
+  purchaseInvoice   PurchaseInvoice @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// Optional cross-module FK-002 reference reserved for Purchase Return (Ch.60, DBN-003).
+  purchaseReturnUuid String? @db.Char(36) @map("purchase_return_uuid")
+
+  debitNoteNumber String          @db.VarChar(50) @map("debit_note_number")
+  currencyUuid    String          @db.Char(36) @map("currency_uuid")
+  postingDate     DateTime        @db.DateTime(3) @map("posting_date")
+  reason          DebitNoteReason @map("reason")
+
+  subtotalAmount Decimal @db.Decimal(20, 4) @map("subtotal_amount")
+  taxAmount      Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  totalAmount    Decimal @db.Decimal(20, 4) @map("total_amount")
+
+  status DebitNoteStatus @default(DRAFT) @map("status")
+
+  /// Cross-module FK-002 reference to Accounting's `journal_entries.uuid`, populated on post (DBN-002).
+  journalEntryUuid String?   @db.Char(36) @map("journal_entry_uuid")
+  appliedAt        DateTime? @db.DateTime(3) @map("applied_at")
+  notes            String?   @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines DebitNoteLine[]
+
+  @@unique([tenantId, companyUuid, debitNoteNumber], map: "uq_debit_notes_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_debit_notes_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_debit_notes_tenant_company_status")
+  @@index([purchaseInvoiceId], map: "idx_debit_notes_purchase_invoice_id")
+  @@index([vendorId], map: "idx_debit_notes_vendor_id")
+  @@map("debit_notes")
+}
+
+/// Debited line item on a Debit Note (Ch.59.3, DBN-001/DBN-003).
+model DebitNoteLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  debitNoteId           BigInt               @db.UnsignedBigInt @map("debit_note_id")
+  debitNote             DebitNote            @relation(fields: [debitNoteId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseInvoiceLineId BigInt?              @db.UnsignedBigInt @map("purchase_invoice_line_id")
+  purchaseInvoiceLine   PurchaseInvoiceLine? @relation(fields: [purchaseInvoiceLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid  String  @db.Char(36) @map("product_uuid")
+  quantity     Decimal @db.Decimal(18, 6) @map("quantity")
+  unitPrice    Decimal @db.Decimal(20, 4) @map("unit_price")
+  lineSubtotal Decimal @db.Decimal(20, 4) @map("line_subtotal")
+  taxRate      Decimal @default(0) @db.Decimal(9, 4) @map("tax_rate")
+  taxAmount    Decimal @default(0) @db.Decimal(20, 4) @map("tax_amount")
+  lineTotal    Decimal @db.Decimal(20, 4) @map("line_total")
+  description  String? @db.VarChar(255) @map("description")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([debitNoteId], map: "idx_debit_note_lines_debit_note_id")
+  @@index([purchaseInvoiceLineId], map: "idx_debit_note_lines_purchase_invoice_line_id")
+  @@map("debit_note_lines")
+}
+
+/// Purchase Return lifecycle (00_BUSINESS_RULES.md Ch.60.5, ADR-023).
+enum PurchaseReturnStatus {
+  INITIATED
+  SHIPPED
+  COMPLETED
+
+  @@map("purchase_return_status")
+}
+
+/// Purchase Return reason code (00_BUSINESS_RULES.md Ch.60.3, §60.12, ADR-023).
+enum PurchaseReturnReason {
+  DEFECT
+  OVER_SHIPMENT
+  QUALITY_FAILURE
+
+  @@map("purchase_return_reason")
+}
+
+/// Return of previously received goods to a Vendor against an Accepted Goods
+/// Receipt (Ch.60, PRT-001–PRT-003, ADR-023). Issues Stock (Ch.39) on ship
+/// and generates a linked Debit Note (Ch.59) on complete.
+model PurchaseReturn {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid       String           @db.Char(36) @map("company_uuid")
+  vendorId          BigInt           @db.UnsignedBigInt @map("vendor_id")
+  vendor            Vendor           @relation(fields: [vendorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceiptId    BigInt           @db.UnsignedBigInt @map("goods_receipt_id")
+  goodsReceipt      GoodsReceipt     @relation(fields: [goodsReceiptId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  purchaseInvoiceId BigInt?          @db.UnsignedBigInt @map("purchase_invoice_id")
+  purchaseInvoice   PurchaseInvoice? @relation(fields: [purchaseInvoiceId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  returnNumber  String               @db.VarChar(50) @map("return_number")
+  returnDate    DateTime             @db.DateTime(3) @map("return_date")
+  status        PurchaseReturnStatus @default(INITIATED) @map("status")
+  reason        PurchaseReturnReason @map("reason")
+
+  /// Populated when completed with the generated Debit Note UUID (PRT-003).
+  debitNoteUuid String?   @db.Char(36) @map("debit_note_uuid")
+  shippedAt     DateTime? @db.DateTime(3) @map("shipped_at")
+  completedAt   DateTime? @db.DateTime(3) @map("completed_at")
+  notes         String?   @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  lines PurchaseReturnLine[]
+
+  @@unique([tenantId, companyUuid, returnNumber], map: "uq_purchase_returns_tenant_company_number")
+  @@index([tenantId, companyUuid], map: "idx_purchase_returns_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_purchase_returns_tenant_company_status")
+  @@index([goodsReceiptId], map: "idx_purchase_returns_goods_receipt_id")
+  @@index([purchaseInvoiceId], map: "idx_purchase_returns_purchase_invoice_id")
+  @@index([vendorId], map: "idx_purchase_returns_vendor_id")
+  @@map("purchase_returns")
+}
+
+/// Returned line item referencing the original Goods Receipt line and cost basis (PRT-001/PRT-002).
+model PurchaseReturnLine {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  purchaseReturnId   BigInt           @db.UnsignedBigInt @map("purchase_return_id")
+  purchaseReturn     PurchaseReturn   @relation(fields: [purchaseReturnId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  goodsReceiptLineId BigInt           @db.UnsignedBigInt @map("goods_receipt_line_id")
+  goodsReceiptLine   GoodsReceiptLine @relation(fields: [goodsReceiptLineId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  productUuid       String  @db.Char(36) @map("product_uuid")
+  warehouseUuid     String  @db.Char(36) @map("warehouse_uuid")
+  quantityReturned  Decimal @db.Decimal(18, 6) @map("quantity_returned")
+  /// Original unit cost copied from GoodsReceiptLine.unitCost (PRT-002).
+  unitCost          Decimal @db.Decimal(20, 4) @map("unit_cost")
+  /// Cross-module FK-002 to Inventory's `stock_movements.uuid`, set on ship (PRT-002).
+  stockMovementUuid String? @db.Char(36) @map("stock_movement_uuid")
+  lineNotes         String? @db.VarChar(255) @map("line_notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([purchaseReturnId], map: "idx_purchase_return_lines_purchase_return_id")
+  @@index([goodsReceiptLineId], map: "idx_purchase_return_lines_goods_receipt_line_id")
+  @@map("purchase_return_lines")
 }

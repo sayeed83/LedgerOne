@@ -61,6 +61,16 @@ export interface ReceiveReturnedStockInput extends StockReservationInput {
   referenceUuid: string;
 }
 
+export interface ReceiveStockInput extends StockReservationInput {
+  referenceType: "SALES_RETURN" | "GOODS_RECEIPT";
+  referenceUuid: string;
+}
+
+export interface IssueStockInput extends StockReservationInput {
+  referenceType: "PURCHASE_RETURN";
+  referenceUuid: string;
+}
+
 export type ReceiveReturnedStockResult =
   | { ok: true; stockMovementUuid: string }
   | { ok: false; reason: StockReservationFailureReason };
@@ -69,7 +79,9 @@ export interface IInventoryStockReservationContract {
   reserveStock(input: StockReservationInput): Promise<StockReservationResult>;
   releaseStock(input: StockReservationInput): Promise<StockReservationResult>;
   issueReservedStock(input: IssueReservedStockInput): Promise<IssueReservedStockResult>;
+  issueStock(input: IssueStockInput): Promise<IssueReservedStockResult>;
   receiveReturnedStock(input: ReceiveReturnedStockInput): Promise<ReceiveReturnedStockResult>;
+  receiveStock(input: ReceiveStockInput): Promise<ReceiveReturnedStockResult>;
 }
 
 export interface StockReservationDeps {
@@ -227,12 +239,12 @@ export async function issueReservedStock(
 }
 
 /**
- * Records an immutable Stock RECEIPT movement (Ch.39) for resalable returned
- * goods on a Sales Return (Ch.52 SRT-002), incrementing `quantityOnHand` and
- * `quantityAvailable = quantityOnHand - quantityReserved` (STK-001).
+ * Records an immutable Stock RECEIPT movement (Ch.39) for either resalable
+ * Sales Returns (Ch.52 SRT-002) or accepted Goods Receipts (Ch.57 GRC-002),
+ * incrementing `quantityOnHand` and `quantityAvailable = quantityOnHand - quantityReserved`.
  */
-export async function receiveReturnedStock(
-  input: ReceiveReturnedStockInput,
+export async function receiveStock(
+  input: ReceiveStockInput,
   deps: StockReservationDeps,
 ): Promise<ReceiveReturnedStockResult> {
   const qty = toScaledBigInt(input.quantity);
@@ -268,7 +280,84 @@ export async function receiveReturnedStock(
         destinationWarehouseUuid: input.warehouseUuid,
         movementType: StockMovementType.Receipt,
         quantity: fromScaledBigInt(qty),
-        referenceType: "SALES_RETURN",
+        referenceType: input.referenceType,
+        referenceUuid: input.referenceUuid,
+        createdBy: null,
+      },
+      tx,
+    );
+
+    await deps.repository.updateStock(
+      input.tenantId,
+      stock.uuid,
+      {
+        quantityOnHand: fromScaledBigInt(nextOnHand),
+        quantityAvailable: fromScaledBigInt(nextAvailable),
+      },
+      tx,
+    );
+
+    return { ok: true as const, stockMovementUuid: movement.uuid };
+  };
+
+  return deps.transactionRunner ? deps.transactionRunner.run(execute) : execute();
+}
+
+export async function receiveReturnedStock(
+  input: ReceiveReturnedStockInput,
+  deps: StockReservationDeps,
+): Promise<ReceiveReturnedStockResult> {
+  return receiveStock({ ...input, referenceType: "SALES_RETURN" }, deps);
+}
+
+/**
+ * Records an immutable Stock ISSUE movement (Ch.39) for unreserved on-hand
+ * inventory returned to a Vendor (Ch.60 PRT-002), decrementing
+ * `quantityOnHand` and `quantityAvailable` while preserving `quantityReserved`.
+ */
+export async function issueStock(
+  input: IssueStockInput,
+  deps: StockReservationDeps,
+): Promise<IssueReservedStockResult> {
+  const qty = toScaledBigInt(input.quantity);
+  if (qty === null || qty <= 0n) {
+    return { ok: false, reason: "INVALID_QUANTITY" };
+  }
+
+  const product = await deps.repository.findProductByUuid(input.tenantId, input.productUuid);
+  if (!product) {
+    return { ok: false, reason: "PRODUCT_NOT_FOUND" };
+  }
+  if (product.companyUuid !== input.companyUuid) {
+    return { ok: false, reason: "COMPANY_MISMATCH" };
+  }
+
+  const stock = await deps.repository.findStockByWarehouseAndProduct(input.tenantId, input.warehouseUuid, product.id);
+  if (!stock) {
+    return { ok: false, reason: "STOCK_NOT_FOUND" };
+  }
+
+  const onHand = toScaledBigInt(stock.quantityOnHand) ?? 0n;
+  const reserved = toScaledBigInt(stock.quantityReserved) ?? 0n;
+  const available = onHand - reserved;
+  if (available < qty) {
+    return { ok: false, reason: "INSUFFICIENT_STOCK", available: fromScaledBigInt(available) };
+  }
+
+  const nextOnHand = onHand - qty;
+  const nextAvailable = nextOnHand - reserved;
+
+  const execute = async (tx?: unknown) => {
+    const movement = await deps.repository.createStockMovement(
+      input.tenantId,
+      {
+        companyUuid: input.companyUuid,
+        productId: product.id,
+        sourceWarehouseUuid: input.warehouseUuid,
+        destinationWarehouseUuid: null,
+        movementType: StockMovementType.Issue,
+        quantity: fromScaledBigInt(qty),
+        referenceType: input.referenceType,
         referenceUuid: input.referenceUuid,
         createdBy: null,
       },
