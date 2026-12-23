@@ -1,0 +1,226 @@
+// CRM Bounded Context schema (00_BUSINESS_RULES.md Part 9, ADR-032).
+
+/// Marketing/acquisition channel that originated a Lead (Ch.71, LED-001).
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  TRADE_SHOW
+  COLD_OUTREACH
+  PARTNER
+  SOCIAL_MEDIA
+  OTHER
+
+  @@map("lead_source")
+}
+
+/// Lead qualification lifecycle (00_BUSINESS_RULES.md Ch.71.5, LED-002, LED-003).
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  DISQUALIFIED
+  CONVERTED
+
+  @@map("lead_status")
+}
+
+/// Unqualified prospective business contact owned by the CRM module (Ch.71, ADR-032).
+model Lead {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String @db.Char(36) @map("company_uuid")
+
+  fullName                 String     @db.VarChar(150) @map("full_name")
+  organizationName         String?    @db.VarChar(150) @map("organization_name")
+  email                    String?    @db.VarChar(150) @map("email")
+  phone                    String?    @db.VarChar(50) @map("phone")
+  source                   LeadSource @map("source")
+  status                   LeadStatus @default(NEW) @map("status")
+  disqualificationReason   String?    @db.VarChar(255) @map("disqualification_reason")
+  /// Reference to the Opportunity created upon conversion (Ch.72, LED-002).
+  convertedOpportunityUuid String?    @db.Char(36) @map("converted_opportunity_uuid")
+  ownerUserUuid            String?    @db.Char(36) @map("owner_user_uuid")
+  notes                    String?    @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  opportunities Opportunity[]
+  activities    Activity[]
+
+  @@index([tenantId, companyUuid], map: "idx_leads_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_leads_tenant_company_status")
+  @@index([tenantId, companyUuid, source], map: "idx_leads_tenant_company_source")
+  @@map("leads")
+}
+
+/// Qualified sales pipeline stages (00_BUSINESS_RULES.md Ch.72.5, OPP-002, ADR-033).
+enum OpportunityStage {
+  QUALIFICATION
+  NEEDS_ANALYSIS
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+
+  @@map("opportunity_stage")
+}
+
+/// Mandatory loss reason codes when closing an Opportunity as Lost (Ch.72, OPP-003).
+enum OpportunityLossReason {
+  PRICE
+  COMPETITOR
+  TIMING
+  NO_BUDGET
+  NO_DECISION
+  REQUIREMENTS_MISMATCH
+  OTHER
+
+  @@map("opportunity_loss_reason")
+}
+
+/// Qualified, actively-pursued potential sale owned by the CRM module (Ch.72, ADR-033).
+model Opportunity {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid     String  @db.Char(36) @map("company_uuid")
+  leadId          BigInt? @db.UnsignedBigInt @map("lead_id")
+  lead            Lead?   @relation(fields: [leadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  /// Placeholder reference for CRM Customer (Ch.74).
+  crmCustomerUuid String? @db.Char(36) @map("crm_customer_uuid")
+
+  title              String           @db.VarChar(150) @map("title")
+  currencyUuid       String           @db.Char(36) @map("currency_uuid")
+  stage              OpportunityStage @default(QUALIFICATION) @map("stage")
+  estimatedValue     Decimal          @db.Decimal(20, 4) @map("estimated_value")
+  probabilityPercent Decimal          @db.Decimal(5, 2) @map("probability_percent")
+  weightedValue      Decimal          @db.Decimal(20, 4) @map("weighted_value")
+  expectedCloseDate  DateTime         @db.DateTime(3) @map("expected_close_date")
+
+  lossReason         OpportunityLossReason? @map("loss_reason")
+  lossNotes          String?                @db.VarChar(255) @map("loss_notes")
+  /// Optional cross-module links to Sales Quotation/Order on Won (OPP-004, never auto-created).
+  salesQuotationUuid String?                @db.Char(36) @map("sales_quotation_uuid")
+  salesOrderUuid     String?                @db.Char(36) @map("sales_order_uuid")
+  closedAt           DateTime?              @db.DateTime(3) @map("closed_at")
+  ownerUserUuid      String?                @db.Char(36) @map("owner_user_uuid")
+  notes              String?                @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  activities Activity[]
+
+  @@index([tenantId, companyUuid], map: "idx_opportunities_tenant_company")
+  @@index([tenantId, companyUuid, stage], map: "idx_opportunities_tenant_company_stage")
+  @@index([leadId], map: "idx_opportunities_lead_id")
+  @@map("opportunities")
+}
+
+/// Interaction channel for a CRM Activity (00_BUSINESS_RULES.md Ch.73, ADR-034).
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  TASK
+
+  @@map("activity_type")
+}
+
+/// CRM Activity lifecycle (00_BUSINESS_RULES.md Ch.73.5, ADR-034).
+enum ActivityStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+
+  @@map("activity_status")
+}
+
+/// Recorded interaction linked to exactly one Lead, Opportunity, or CRM Customer (Ch.73, ACT-001, ACT-002).
+model Activity {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid     String       @db.Char(36) @map("company_uuid")
+  leadId          BigInt?      @db.UnsignedBigInt @map("lead_id")
+  lead            Lead?        @relation(fields: [leadId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  opportunityId   BigInt?      @db.UnsignedBigInt @map("opportunity_id")
+  opportunity     Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  /// Reference for CRM Customer (Ch.74).
+  crmCustomerUuid String?      @db.Char(36) @map("crm_customer_uuid")
+
+  activityType     ActivityType   @map("activity_type")
+  status           ActivityStatus @default(SCHEDULED) @map("status")
+  subject          String         @db.VarChar(150) @map("subject")
+  activityDate     DateTime       @db.DateTime(3) @map("activity_date")
+  /// Responsible User (Ch.10, ACT-002).
+  assignedUserUuid String         @db.Char(36) @map("assigned_user_uuid")
+  outcome          String?        @db.VarChar(255) @map("outcome")
+  notes            String?        @db.Text @map("notes")
+  completedAt      DateTime?      @db.DateTime(3) @map("completed_at")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([tenantId, companyUuid], map: "idx_activities_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_activities_tenant_company_status")
+  @@index([leadId], map: "idx_activities_lead_id")
+  @@index([opportunityId], map: "idx_activities_opportunity_id")
+  @@index([crmCustomerUuid], map: "idx_activities_crm_customer_uuid")
+  @@map("activities")
+}
+
+/// Preferred communication channel for a CRM Customer (00_BUSINESS_RULES.md Ch.74.3, ADR-035).
+enum CrmCommunicationPreference {
+  EMAIL
+  PHONE
+  IN_PERSON
+  WHATSAPP
+  OTHER
+
+  @@map("crm_communication_preference")
+}
+
+/// Relationship-management view of a business party, deliberately separate from Sales Customer (Ch.45, Ch.74, CRC-001–CRC-003).
+model CrmCustomer {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid               String                     @db.Char(36) @map("company_uuid")
+  displayName               String                     @db.VarChar(150) @map("display_name")
+  email                     String?                    @db.VarChar(150) @map("email")
+  phone                     String?                    @db.VarChar(50) @map("phone")
+  leadSource                LeadSource?                @map("lead_source")
+  communicationPreference   CrmCommunicationPreference @default(EMAIL) @map("communication_preference")
+  /// Assigned relationship owner (User, Ch.10, CRC-002).
+  relationshipOwnerUserUuid String                     @db.Char(36) @map("relationship_owner_user_uuid")
+  /// Explicit cross-reference to Sales-context Customer (Ch.45, CRC-001). Never merged or FK-coupled.
+  salesCustomerUuid         String?                    @db.Char(36) @map("sales_customer_uuid")
+  notes                     String?                    @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([tenantId, companyUuid], map: "idx_crm_customers_tenant_company")
+  @@index([tenantId, companyUuid, relationshipOwnerUserUuid], map: "idx_crm_customers_tenant_company_owner")
+  @@index([salesCustomerUuid], map: "idx_crm_customers_sales_customer_uuid")
+  @@map("crm_customers")
+}

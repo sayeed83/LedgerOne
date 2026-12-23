@@ -170,6 +170,30 @@ export const BANKING_GRANTS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/** Approved CRM grants per standard Role (shared/crm/permission-matrix.md, ADR-032). */
+export const CRM_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  "Sales Manager": [
+    "crm.lead.view",
+    "crm.lead.create",
+    "crm.lead.edit",
+    "crm.lead.qualify",
+    "crm.lead.convert",
+    "crm.opportunity.view",
+    "crm.opportunity.create",
+    "crm.opportunity.edit",
+    "crm.opportunity.stage",
+    "crm.opportunity.close",
+    "crm.activity.view",
+    "crm.activity.create",
+    "crm.activity.edit",
+    "crm.activity.complete",
+    "crm.customer.view",
+    "crm.customer.create",
+    "crm.customer.edit",
+    "crm.customer.assign_owner",
+  ],
+};
+
 /** Grants each listed permission to the named Role in the Tenant, skipping grants it already holds (idempotent). Returns the keys newly granted. */
 export async function grantRolePermissions(
   tenantId: bigint,
@@ -229,5 +253,10 @@ export async function seed(): Promise<void> {
   for (const [roleName, permissionKeys] of Object.entries(BANKING_GRANTS)) {
     const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
     console.log(`Role "${roleName}": granted ${granted.length} new Banking permission(s) under dev Tenant.`);
+  }
+
+  for (const [roleName, permissionKeys] of Object.entries(CRM_GRANTS)) {
+    const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
+    console.log(`Role "${roleName}": granted ${granted.length} new CRM permission(s) under dev Tenant.`);
   }
 }

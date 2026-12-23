@@ -78,6 +78,10 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { label: "Payments", href: "/payments", icon: ArrowsRightLeftIcon, group: "Banking" },
   { label: "Reconciliation", href: "/bank-reconciliations", icon: ShieldCheckIcon, group: "Banking" },
   { label: "Cheques", href: "/cheques", icon: BookOpenIcon, group: "Banking" },
+  { label: "Leads", href: "/leads", icon: UsersIcon, group: "CRM" },
+  { label: "Opportunities", href: "/opportunities", icon: BarChartIcon, group: "CRM" },
+  { label: "Activities", href: "/activities", icon: CalendarIcon, group: "CRM" },
+  { label: "CRM Customers", href: "/crm-customers", icon: UsersIcon, group: "CRM" },
 ];
 
 // One icon per group header — deliberately distinct from any single item's
@@ -90,6 +94,7 @@ const GROUP_ICONS: Record<string, (props: IconProps) => JSX.Element> = {
   Sales: UsersIcon,
   Purchase: BuildingIcon,
   Banking: CoinsIcon,
+  CRM: UsersIcon,
 };
 
 export interface NavLinkEntry {
@@ -393,6 +398,26 @@ export function getBreadcrumbTrail(pathname: string): BreadcrumbItem[] {
 
   if (pathname.startsWith("/cheques/")) {
     trail.push({ label: "Cheques", href: "/cheques" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/leads/")) {
+    trail.push({ label: "Leads", href: "/leads" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/opportunities/")) {
+    trail.push({ label: "Opportunities", href: "/opportunities" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/activities/")) {
+    trail.push({ label: "Activities", href: "/activities" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/crm-customers/")) {
+    trail.push({ label: "CRM Customers", href: "/crm-customers" });
     trail.push({ label: "Details", href: pathname });
   }
 

@@ -59,6 +59,12 @@ import {
   createDefaultBankReconciliationRouter,
   createDefaultChequeRouter,
 } from "./shared/banking";
+import {
+  createDefaultActivityRouter,
+  createDefaultCrmCustomerRouter,
+  createDefaultLeadRouter,
+  createDefaultOpportunityRouter,
+} from "./shared/crm";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
 import { ModuleManifest } from "./common/types/module-manifest.interface";
@@ -71,6 +77,7 @@ import { inventoryManifest } from "./shared/inventory/module.manifest";
 import { salesManifest } from "./shared/sales/module.manifest";
 import { purchaseManifest } from "./shared/purchase/module.manifest";
 import { bankingManifest } from "./shared/banking/module.manifest";
+import { crmManifest } from "./shared/crm/module.manifest";
 
 /**
  * Explicit catalog of the live modules' manifests (PROJECT_DIRECTORY.md
@@ -90,6 +97,7 @@ export const MODULE_MANIFESTS: readonly ModuleManifest[] = [
   salesManifest,
   purchaseManifest,
   bankingManifest,
+  crmManifest,
 ];
 
 export function registerModules(app: Express): void {
@@ -278,5 +286,33 @@ export function registerModules(app: Express): void {
     jwtAuthMiddleware,
     createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
     createDefaultChequeRouter(),
+  );
+
+  app.use(
+    "/api/v1/leads",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultLeadRouter(),
+  );
+
+  app.use(
+    "/api/v1/opportunities",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultOpportunityRouter(),
+  );
+
+  app.use(
+    "/api/v1/activities",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultActivityRouter(),
+  );
+
+  app.use(
+    "/api/v1/crm-customers",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultCrmCustomerRouter(),
   );
 }

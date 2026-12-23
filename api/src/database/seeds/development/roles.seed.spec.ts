@@ -1,7 +1,8 @@
-import { grantRolePermissions, BANKING_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
+import { grantRolePermissions, BANKING_GRANTS, CRM_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
 import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { bankingManifest } from "../../../shared/banking/module.manifest";
+import { crmManifest } from "../../../shared/crm/module.manifest";
 import { buildPermission, buildRole, createFakeAuthorizationRepository } from "../../../shared/authorization/business/test-support/fixtures";
 
 const TENANT_ID = 1n;
@@ -69,6 +70,12 @@ describe("approved Price List grants (shared/sales/permission-matrix.md, ADR-009
   it("Accountant receives all declared Banking permissions", () => {
     expect([...(BANKING_GRANTS.Accountant ?? [])].sort()).toEqual(
       bankingManifest.permissions.map((p) => p.permissionKey).sort(),
+    );
+  });
+
+  it("Sales Manager receives all declared CRM permissions", () => {
+    expect([...(CRM_GRANTS["Sales Manager"] ?? [])].sort()).toEqual(
+      crmManifest.permissions.map((p) => p.permissionKey).sort(),
     );
   });
 });

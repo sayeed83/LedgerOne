@@ -1,0 +1,18 @@
+export {
+  DomainError,
+  PermissionDeniedError,
+  LeadNotFoundError,
+  LeadValidationError,
+  InvalidLeadStatusTransitionError,
+  LeadImmutableError,
+  OpportunityNotFoundError,
+  OpportunityValidationError,
+  InvalidOpportunityStageTransitionError,
+  OpportunityImmutableError,
+  ActivityNotFoundError,
+  ActivityValidationError,
+  InvalidActivityStatusTransitionError,
+  ActivityImmutableError,
+  CrmCustomerNotFoundError,
+  CrmCustomerValidationError,
+} from "../domain/errors/crm.errors";

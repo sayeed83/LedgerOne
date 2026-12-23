@@ -4,6 +4,7 @@ import { ModuleManifest } from "../../../common/types/module-manifest.interface"
 import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { bankingManifest } from "../../../shared/banking/module.manifest";
+import { crmManifest } from "../../../shared/crm/module.manifest";
 import { PermissionDefinitionConflictError } from "../../../shared/authorization/domain/errors/authorization.errors";
 import { PermissionAction } from "../../../shared/authorization/domain/enums/permission-action.enum";
 import { Permission } from "../../../shared/authorization/domain/entities/permission.entity";
@@ -110,6 +111,27 @@ const APPROVED_BANKING_PERMISSIONS: Record<string, PermissionAction> = {
   "banking.cheque.cancel": PermissionAction.Delete,
 };
 
+const APPROVED_CRM_PERMISSIONS: Record<string, PermissionAction> = {
+  "crm.lead.view": PermissionAction.View,
+  "crm.lead.create": PermissionAction.Create,
+  "crm.lead.edit": PermissionAction.Edit,
+  "crm.lead.qualify": PermissionAction.Approve,
+  "crm.lead.convert": PermissionAction.Approve,
+  "crm.opportunity.view": PermissionAction.View,
+  "crm.opportunity.create": PermissionAction.Create,
+  "crm.opportunity.edit": PermissionAction.Edit,
+  "crm.opportunity.stage": PermissionAction.Edit,
+  "crm.opportunity.close": PermissionAction.Approve,
+  "crm.activity.view": PermissionAction.View,
+  "crm.activity.create": PermissionAction.Create,
+  "crm.activity.edit": PermissionAction.Edit,
+  "crm.activity.complete": PermissionAction.Approve,
+  "crm.customer.view": PermissionAction.View,
+  "crm.customer.create": PermissionAction.Create,
+  "crm.customer.edit": PermissionAction.Edit,
+  "crm.customer.assign_owner": PermissionAction.Approve,
+};
+
 /** An in-memory permission store behind the fake repository, so repeated runs see earlier registrations. */
 function buildStatefulDeps() {
   const repository = createFakeAuthorizationRepository();
@@ -140,7 +162,7 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
   });
 
   it("no other catalogued module declares any permission yet", () => {
-    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest)) {
+    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest && m !== crmManifest)) {
       expect(manifest.permissions).toEqual([]);
     }
   });
@@ -154,6 +176,11 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
     const declared = Object.fromEntries(bankingManifest.permissions.map((p) => [p.permissionKey, p.action]));
     expect(declared).toEqual(APPROVED_BANKING_PERMISSIONS);
   });
+
+  it("CRM declares exactly the approved Lead permissions", () => {
+    const declared = Object.fromEntries(crmManifest.permissions.map((p) => [p.permissionKey, p.action]));
+    expect(declared).toEqual(APPROVED_CRM_PERMISSIONS);
+  });
 });
 
 describe("registerManifestPermissions (ADR-009 §2)", () => {
@@ -166,10 +193,11 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
       ...Object.keys(APPROVED_PRICE_LIST_PERMISSIONS),
       ...Object.keys(APPROVED_PURCHASE_PERMISSIONS),
       ...Object.keys(APPROVED_BANKING_PERMISSIONS),
+      ...Object.keys(APPROVED_CRM_PERMISSIONS),
     ];
     expect(registered.sort()).toEqual(expectedKeys.sort());
     expect([...store.keys()].sort()).toEqual(expectedKeys.sort());
-    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS })) {
+    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS, ...APPROVED_CRM_PERMISSIONS })) {
       expect(store.get(key)?.action).toBe(action);
     }
   });
@@ -182,7 +210,7 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
     await registerManifestPermissions(MODULE_MANIFESTS, deps);
 
     expect(deps.repository.createPermission).not.toHaveBeenCalled();
-    expect(store.size).toBe(92);
+    expect(store.size).toBe(110);
   });
 
   it("fails loudly on a conflicting existing definition instead of overwriting it", async () => {
