@@ -1,0 +1,308 @@
+// Payroll Bounded Context schema (00_BUSINESS_RULES.md Part 10, ADR-036).
+
+/// Employee HR lifecycle (00_BUSINESS_RULES.md Ch.75.5, EMP-003, ADR-036).
+enum EmployeeStatus {
+  ON_PROBATION
+  ACTIVE
+  ON_LEAVE
+  TERMINATED
+
+  @@map("employee_status")
+}
+
+/// HR/Payroll Employee record — deliberately separate from User access identity (Ch.75, EMP-001–EMP-004).
+model Employee {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid    String  @db.Char(36) @map("company_uuid")
+  /// Cross-module reference to Organization Department (Ch.4, EMP-001).
+  departmentUuid String  @db.Char(36) @map("department_uuid")
+  /// Explicit cross-reference to User identity (Ch.10, EMP-004). Never merged.
+  userUuid       String? @db.Char(36) @map("user_uuid")
+
+  employeeCode      String         @db.VarChar(50) @map("employee_code")
+  fullName          String         @db.VarChar(150) @map("full_name")
+  email             String?        @db.VarChar(150) @map("email")
+  phone             String?        @db.VarChar(50) @map("phone")
+  designation       String?        @db.VarChar(100) @map("designation")
+  hireDate          DateTime       @db.DateTime(3) @map("hire_date")
+  status            EmployeeStatus @default(ON_PROBATION) @map("status")
+  terminatedAt      DateTime?      @db.DateTime(3) @map("terminated_at")
+  terminationReason String?        @db.VarChar(255) @map("termination_reason")
+
+  /// Compensation structure (nullable for contractors/non-payroll workers per Ch.75.12; required before Payroll run per EMP-002).
+  currencyUuid              String?   @db.Char(36) @map("currency_uuid")
+  baseSalary                Decimal?  @db.Decimal(20, 4) @map("base_salary")
+  allowancesTotal           Decimal   @default(0) @db.Decimal(20, 4) @map("allowances_total")
+  deductionsTotal           Decimal   @default(0) @db.Decimal(20, 4) @map("deductions_total")
+  compensationEffectiveDate DateTime? @db.DateTime(3) @map("compensation_effective_date")
+
+  notes String? @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  attendances      Attendance[]
+  leaveBalances    LeaveBalance[]
+  leaveRequests    LeaveRequest[]
+  salaryStructures SalaryStructure[]
+  payslips         Payslip[]
+
+  @@unique([tenantId, companyUuid, employeeCode], map: "uq_employees_tenant_company_code")
+  @@index([tenantId, companyUuid], map: "idx_employees_tenant_company")
+  @@index([tenantId, companyUuid, status], map: "idx_employees_tenant_company_status")
+  @@index([departmentUuid], map: "idx_employees_department_uuid")
+  @@index([userUuid], map: "idx_employees_user_uuid")
+  @@map("employees")
+}
+
+/// Daily attendance classification including paid/unpaid leave distinction (Ch.76.12, ADR-037).
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  ON_LEAVE_PAID
+  ON_LEAVE_UNPAID
+
+  @@map("attendance_status")
+}
+
+/// Daily Employee Attendance record, immutable once locked for Payroll (Ch.76, ATT-001, ATT-002).
+model Attendance {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String   @db.Char(36) @map("company_uuid")
+  employeeId  BigInt   @db.UnsignedBigInt @map("employee_id")
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  attendanceDate DateTime         @db.DateTime(3) @map("attendance_date")
+  status         AttendanceStatus @map("status")
+  clockInAt      DateTime?        @db.DateTime(3) @map("clock_in_at")
+  clockOutAt     DateTime?        @db.DateTime(3) @map("clock_out_at")
+  regularHours   Decimal          @default(0) @db.Decimal(6, 2) @map("regular_hours")
+  overtimeHours  Decimal          @default(0) @db.Decimal(6, 2) @map("overtime_hours")
+  /// Once locked for a completed Payroll run, record is immutable (ATT-001).
+  isLocked       Boolean          @default(false) @map("is_locked")
+  lockedAt       DateTime?        @db.DateTime(3) @map("locked_at")
+  notes          String?          @db.VarChar(255) @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([tenantId, employeeId, attendanceDate], map: "uq_attendances_tenant_employee_date")
+  @@index([tenantId, companyUuid, attendanceDate], map: "idx_attendances_tenant_company_date")
+  @@index([employeeId], map: "idx_attendances_employee_id")
+  @@map("attendances")
+}
+
+/// Fixed Leave categories with policy-driven paid/unpaid classification (Ch.77, LEV-003, Ch.77.12).
+enum LeaveType {
+  VACATION
+  SICK
+  PERSONAL
+  BEREAVEMENT
+  UNPAID
+
+  @@map("leave_type")
+}
+
+/// Leave request lifecycle (00_BUSINESS_RULES.md Ch.77.5, ADR-038).
+enum LeaveStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  TAKEN
+
+  @@map("leave_status")
+}
+
+/// Annual Leave entitlement and utilization per Employee & Leave type (Ch.77, LEV-001).
+model LeaveBalance {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String   @db.Char(36) @map("company_uuid")
+  employeeId  BigInt   @db.UnsignedBigInt @map("employee_id")
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  leaveType   LeaveType @map("leave_type")
+  year        Int       @map("year")
+  accruedDays Decimal   @default(0) @db.Decimal(6, 2) @map("accrued_days")
+  usedDays    Decimal   @default(0) @db.Decimal(6, 2) @map("used_days")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([tenantId, employeeId, leaveType, year], map: "uq_leave_balances_tenant_emp_type_year")
+  @@index([tenantId, companyUuid, year], map: "idx_leave_balances_tenant_company_year")
+  @@map("leave_balances")
+}
+
+/// Employee Leave request synced atomically to LeaveBalance and Attendance on approval (LEV-001–LEV-003).
+model LeaveRequest {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String   @db.Char(36) @map("company_uuid")
+  employeeId  BigInt   @db.UnsignedBigInt @map("employee_id")
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  leaveType           LeaveType   @map("leave_type")
+  isPaid              Boolean     @map("is_paid")
+  startDate           DateTime    @db.DateTime(3) @map("start_date")
+  endDate             DateTime    @db.DateTime(3) @map("end_date")
+  daysRequested       Decimal     @db.Decimal(6, 2) @map("days_requested")
+  status              LeaveStatus @default(REQUESTED) @map("status")
+  requestedByUserUuid String      @db.Char(36) @map("requested_by_user_uuid")
+  approvedByUserUuid  String?     @db.Char(36) @map("approved_by_user_uuid")
+  approvedAt          DateTime?   @db.DateTime(3) @map("approved_at")
+  rejectionReason     String?     @db.VarChar(255) @map("rejection_reason")
+  reason              String?     @db.VarChar(255) @map("reason")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([tenantId, companyUuid, status], map: "idx_leave_requests_tenant_company_status")
+  @@index([employeeId, startDate, endDate], map: "idx_leave_requests_employee_dates")
+  @@map("leave_requests")
+}
+
+/// Payroll Run lifecycle (00_BUSINESS_RULES.md Ch.78.5, PAY-101–PAY-104, ADR-039).
+enum PayrollRunStatus {
+  INITIATED
+  CALCULATED
+  REVIEWED
+  APPROVED
+  POSTED
+  DISBURSED
+
+  @@map("payroll_run_status")
+}
+
+/// Effective-dated Employee compensation structure (Ch.79, SAL-001–SAL-003, ADR-039).
+model SalaryStructure {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String   @db.Char(36) @map("company_uuid")
+  employeeId  BigInt   @db.UnsignedBigInt @map("employee_id")
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  currencyUuid         String    @db.Char(36) @map("currency_uuid")
+  baseSalary           Decimal   @db.Decimal(20, 4) @map("base_salary")
+  allowancesTotal      Decimal   @default(0) @db.Decimal(20, 4) @map("allowances_total")
+  incomeTaxRate        Decimal   @default(0) @db.Decimal(7, 4) @map("income_tax_rate")
+  insuranceRate        Decimal   @default(0) @db.Decimal(7, 4) @map("insurance_rate")
+  otherDeductionsTotal Decimal   @default(0) @db.Decimal(20, 4) @map("other_deductions_total")
+  effectiveFrom        DateTime  @db.DateTime(3) @map("effective_from")
+  effectiveTo          DateTime? @db.DateTime(3) @map("effective_to")
+  notes                String?   @db.VarChar(255) @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([tenantId, companyUuid], map: "idx_salary_structures_tenant_company")
+  @@index([employeeId, effectiveFrom, effectiveTo], map: "idx_salary_structures_emp_dates")
+  @@map("salary_structures")
+}
+
+/// Periodic or off-cycle Payroll run generating Payslips and one consolidated GL JE (Ch.78, ADR-039).
+model PayrollRun {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid  String           @db.Char(36) @map("company_uuid")
+  runNumber    String           @db.VarChar(50) @map("run_number")
+  currencyUuid String           @db.Char(36) @map("currency_uuid")
+  periodStart  DateTime         @db.DateTime(3) @map("period_start")
+  periodEnd    DateTime         @db.DateTime(3) @map("period_end")
+  postingDate  DateTime         @db.DateTime(3) @map("posting_date")
+  isOffCycle   Boolean          @default(false) @map("is_off_cycle")
+  status       PayrollRunStatus @default(INITIATED) @map("status")
+
+  totalGrossPay       Decimal @default(0) @db.Decimal(20, 4) @map("total_gross_pay")
+  totalDeductions     Decimal @default(0) @db.Decimal(20, 4) @map("total_deductions")
+  totalNetPay         Decimal @default(0) @db.Decimal(20, 4) @map("total_net_pay")
+  initiatedByUserUuid String  @db.Char(36) @map("initiated_by_user_uuid")
+  approvedByUserUuid  String? @db.Char(36) @map("approved_by_user_uuid")
+  approvedAt          DateTime? @db.DateTime(3) @map("approved_at")
+  /// Cross-module FK-002 to Accounting's `journal_entries.uuid` (PAY-103).
+  journalEntryUuid    String? @db.Char(36) @map("journal_entry_uuid")
+  disbursedAt         DateTime? @db.DateTime(3) @map("disbursed_at")
+  notes               String? @db.Text @map("notes")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  payslips Payslip[]
+
+  @@unique([tenantId, companyUuid, runNumber], map: "uq_payroll_runs_tenant_company_number")
+  @@index([tenantId, companyUuid, status], map: "idx_payroll_runs_tenant_company_status")
+  @@map("payroll_runs")
+}
+
+/// Formal immutable itemized Payslip generated per Employee per Payroll Run (Ch.80, PSL-001–PSL-003).
+model Payslip {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid  String     @db.Char(36) @map("company_uuid")
+  payrollRunId BigInt     @db.UnsignedBigInt @map("payroll_run_id")
+  payrollRun   PayrollRun @relation(fields: [payrollRunId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  employeeId   BigInt     @db.UnsignedBigInt @map("employee_id")
+  employee     Employee   @relation(fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  periodStart           DateTime @db.DateTime(3) @map("period_start")
+  periodEnd             DateTime @db.DateTime(3) @map("period_end")
+  currencyUuid          String   @db.Char(36) @map("currency_uuid")
+  basePay               Decimal  @db.Decimal(20, 4) @map("base_pay")
+  allowancesAmount      Decimal  @default(0) @db.Decimal(20, 4) @map("allowances_amount")
+  grossPay              Decimal  @db.Decimal(20, 4) @map("gross_pay")
+  incomeTaxAmount       Decimal  @default(0) @db.Decimal(20, 4) @map("income_tax_amount")
+  insuranceAmount       Decimal  @default(0) @db.Decimal(20, 4) @map("insurance_amount")
+  otherDeductionsAmount Decimal  @default(0) @db.Decimal(20, 4) @map("other_deductions_amount")
+  unpaidLeaveDeduction  Decimal  @default(0) @db.Decimal(20, 4) @map("unpaid_leave_deduction")
+  totalDeductions       Decimal  @default(0) @db.Decimal(20, 4) @map("total_deductions")
+  netPay                Decimal  @db.Decimal(20, 4) @map("net_pay")
+  issuedAt              DateTime? @db.DateTime(3) @map("issued_at")
+  /// Explicit reference to original Payslip for adjustment Payslips (Ch.80.12, PSL-003).
+  adjustmentOfPayslipUuid String? @db.Char(36) @map("adjustment_of_payslip_uuid")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([tenantId, payrollRunId, employeeId], map: "uq_payslips_tenant_run_employee")
+  @@index([tenantId, companyUuid], map: "idx_payslips_tenant_company")
+  @@index([employeeId], map: "idx_payslips_employee_id")
+  @@map("payslips")
+}

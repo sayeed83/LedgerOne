@@ -65,6 +65,14 @@ import {
   createDefaultLeadRouter,
   createDefaultOpportunityRouter,
 } from "./shared/crm";
+import {
+  createDefaultAttendanceRouter,
+  createDefaultEmployeeRouter,
+  createDefaultLeaveRouter,
+  createDefaultPayrollRunRouter,
+  createDefaultPayslipRouter,
+  createDefaultSalaryStructureRouter,
+} from "./shared/payroll";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
 import { ModuleManifest } from "./common/types/module-manifest.interface";
@@ -78,6 +86,7 @@ import { salesManifest } from "./shared/sales/module.manifest";
 import { purchaseManifest } from "./shared/purchase/module.manifest";
 import { bankingManifest } from "./shared/banking/module.manifest";
 import { crmManifest } from "./shared/crm/module.manifest";
+import { payrollManifest } from "./shared/payroll/module.manifest";
 
 /**
  * Explicit catalog of the live modules' manifests (PROJECT_DIRECTORY.md
@@ -98,6 +107,7 @@ export const MODULE_MANIFESTS: readonly ModuleManifest[] = [
   purchaseManifest,
   bankingManifest,
   crmManifest,
+  payrollManifest,
 ];
 
 export function registerModules(app: Express): void {
@@ -314,5 +324,47 @@ export function registerModules(app: Express): void {
     jwtAuthMiddleware,
     createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
     createDefaultCrmCustomerRouter(),
+  );
+
+  app.use(
+    "/api/v1/employees",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultEmployeeRouter(),
+  );
+
+  app.use(
+    "/api/v1/attendances",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultAttendanceRouter(),
+  );
+
+  app.use(
+    "/api/v1/leaves",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultLeaveRouter(),
+  );
+
+  app.use(
+    "/api/v1/salary-structures",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultSalaryStructureRouter(),
+  );
+
+  app.use(
+    "/api/v1/payroll-runs",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPayrollRunRouter(),
+  );
+
+  app.use(
+    "/api/v1/payslips",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultPayslipRouter(),
   );
 }

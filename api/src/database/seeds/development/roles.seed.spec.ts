@@ -1,8 +1,9 @@
-import { grantRolePermissions, BANKING_GRANTS, CRM_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
+import { grantRolePermissions, BANKING_GRANTS, CRM_GRANTS, PAYROLL_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
 import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { bankingManifest } from "../../../shared/banking/module.manifest";
 import { crmManifest } from "../../../shared/crm/module.manifest";
+import { payrollManifest } from "../../../shared/payroll/module.manifest";
 import { buildPermission, buildRole, createFakeAuthorizationRepository } from "../../../shared/authorization/business/test-support/fixtures";
 
 const TENANT_ID = 1n;
@@ -77,6 +78,21 @@ describe("approved Price List grants (shared/sales/permission-matrix.md, ADR-009
     expect([...(CRM_GRANTS["Sales Manager"] ?? [])].sort()).toEqual(
       crmManifest.permissions.map((p) => p.permissionKey).sort(),
     );
+  });
+
+  it("HR Manager receives all declared Payroll permissions and Accountant receives view", () => {
+    expect([...(PAYROLL_GRANTS["HR Manager"] ?? [])].sort()).toEqual(
+      payrollManifest.permissions.map((p) => p.permissionKey).sort(),
+    );
+    expect(PAYROLL_GRANTS.Accountant).toEqual([
+      "payroll.employee.view",
+      "payroll.attendance.view",
+      "payroll.leave.view",
+      "payroll.salary.view",
+      "payroll.run.view",
+      "payroll.run.post",
+      "payroll.payslip.view",
+    ]);
   });
 });
 

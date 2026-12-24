@@ -82,6 +82,12 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { label: "Opportunities", href: "/opportunities", icon: BarChartIcon, group: "CRM" },
   { label: "Activities", href: "/activities", icon: CalendarIcon, group: "CRM" },
   { label: "CRM Customers", href: "/crm-customers", icon: UsersIcon, group: "CRM" },
+  { label: "Employees", href: "/employees", icon: UsersIcon, group: "Payroll" },
+  { label: "Attendance", href: "/attendances", icon: CalendarIcon, group: "Payroll" },
+  { label: "Leave", href: "/leaves", icon: CalendarIcon, group: "Payroll" },
+  { label: "Salary Structures", href: "/salary-structures", icon: CoinsIcon, group: "Payroll" },
+  { label: "Payroll Runs", href: "/payroll-runs", icon: BookOpenIcon, group: "Payroll" },
+  { label: "Payslips", href: "/payslips", icon: BookOpenIcon, group: "Payroll" },
 ];
 
 // One icon per group header — deliberately distinct from any single item's
@@ -95,6 +101,7 @@ const GROUP_ICONS: Record<string, (props: IconProps) => JSX.Element> = {
   Purchase: BuildingIcon,
   Banking: CoinsIcon,
   CRM: UsersIcon,
+  Payroll: ShieldCheckIcon,
 };
 
 export interface NavLinkEntry {
@@ -418,6 +425,31 @@ export function getBreadcrumbTrail(pathname: string): BreadcrumbItem[] {
 
   if (pathname.startsWith("/crm-customers/")) {
     trail.push({ label: "CRM Customers", href: "/crm-customers" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/employees/")) {
+    trail.push({ label: "Employees", href: "/employees" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/attendances/")) {
+    trail.push({ label: "Attendance", href: "/attendances" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/leaves/")) {
+    trail.push({ label: "Leave", href: "/leaves" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/payroll-runs/")) {
+    trail.push({ label: "Payroll Runs", href: "/payroll-runs" });
+    trail.push({ label: "Details", href: pathname });
+  }
+
+  if (pathname.startsWith("/payslips/")) {
+    trail.push({ label: "Payslips", href: "/payslips" });
     trail.push({ label: "Details", href: pathname });
   }
 

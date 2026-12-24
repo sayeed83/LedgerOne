@@ -28,6 +28,7 @@ const ROLES = [
   { name: "Viewer", description: "Read-only access.", isSystemRole: true },
   { name: "Sales Manager", description: "Manages Price Lists and Customer Price List assignment.", isSystemRole: true },
   { name: "Purchase Manager", description: "Manages Vendors and procurement workflows.", isSystemRole: true },
+  { name: "HR Manager", description: "Manages Employees and payroll workflows.", isSystemRole: true },
 ];
 
 /** Approved Price List grants per standard Role (shared/sales/permission-matrix.md). Roles not listed receive none. */
@@ -194,6 +195,41 @@ export const CRM_GRANTS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/** Approved Payroll grants per standard Role (shared/payroll/permission-matrix.md, ADR-036). */
+export const PAYROLL_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  "HR Manager": [
+    "payroll.employee.view",
+    "payroll.employee.create",
+    "payroll.employee.edit",
+    "payroll.employee.manage_compensation",
+    "payroll.employee.terminate",
+    "payroll.attendance.view",
+    "payroll.attendance.create",
+    "payroll.attendance.edit",
+    "payroll.attendance.lock",
+    "payroll.leave.view",
+    "payroll.leave.request",
+    "payroll.leave.approve",
+    "payroll.leave.manage_balance",
+    "payroll.salary.view",
+    "payroll.salary.manage",
+    "payroll.run.view",
+    "payroll.run.create",
+    "payroll.run.approve",
+    "payroll.run.post",
+    "payroll.payslip.view",
+  ],
+  Accountant: [
+    "payroll.employee.view",
+    "payroll.attendance.view",
+    "payroll.leave.view",
+    "payroll.salary.view",
+    "payroll.run.view",
+    "payroll.run.post",
+    "payroll.payslip.view",
+  ],
+};
+
 /** Grants each listed permission to the named Role in the Tenant, skipping grants it already holds (idempotent). Returns the keys newly granted. */
 export async function grantRolePermissions(
   tenantId: bigint,
@@ -258,5 +294,10 @@ export async function seed(): Promise<void> {
   for (const [roleName, permissionKeys] of Object.entries(CRM_GRANTS)) {
     const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
     console.log(`Role "${roleName}": granted ${granted.length} new CRM permission(s) under dev Tenant.`);
+  }
+
+  for (const [roleName, permissionKeys] of Object.entries(PAYROLL_GRANTS)) {
+    const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
+    console.log(`Role "${roleName}": granted ${granted.length} new Payroll permission(s) under dev Tenant.`);
   }
 }

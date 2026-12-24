@@ -5,6 +5,7 @@ import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { bankingManifest } from "../../../shared/banking/module.manifest";
 import { crmManifest } from "../../../shared/crm/module.manifest";
+import { payrollManifest } from "../../../shared/payroll/module.manifest";
 import { PermissionDefinitionConflictError } from "../../../shared/authorization/domain/errors/authorization.errors";
 import { PermissionAction } from "../../../shared/authorization/domain/enums/permission-action.enum";
 import { Permission } from "../../../shared/authorization/domain/entities/permission.entity";
@@ -132,6 +133,29 @@ const APPROVED_CRM_PERMISSIONS: Record<string, PermissionAction> = {
   "crm.customer.assign_owner": PermissionAction.Approve,
 };
 
+const APPROVED_PAYROLL_PERMISSIONS: Record<string, PermissionAction> = {
+  "payroll.employee.view": PermissionAction.View,
+  "payroll.employee.create": PermissionAction.Create,
+  "payroll.employee.edit": PermissionAction.Edit,
+  "payroll.employee.manage_compensation": PermissionAction.Approve,
+  "payroll.employee.terminate": PermissionAction.Delete,
+  "payroll.attendance.view": PermissionAction.View,
+  "payroll.attendance.create": PermissionAction.Create,
+  "payroll.attendance.edit": PermissionAction.Edit,
+  "payroll.attendance.lock": PermissionAction.Approve,
+  "payroll.leave.view": PermissionAction.View,
+  "payroll.leave.request": PermissionAction.Create,
+  "payroll.leave.approve": PermissionAction.Approve,
+  "payroll.leave.manage_balance": PermissionAction.Edit,
+  "payroll.salary.view": PermissionAction.View,
+  "payroll.salary.manage": PermissionAction.Approve,
+  "payroll.run.view": PermissionAction.View,
+  "payroll.run.create": PermissionAction.Create,
+  "payroll.run.approve": PermissionAction.Approve,
+  "payroll.run.post": PermissionAction.Approve,
+  "payroll.payslip.view": PermissionAction.View,
+};
+
 /** An in-memory permission store behind the fake repository, so repeated runs see earlier registrations. */
 function buildStatefulDeps() {
   const repository = createFakeAuthorizationRepository();
@@ -162,7 +186,7 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
   });
 
   it("no other catalogued module declares any permission yet", () => {
-    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest && m !== crmManifest)) {
+    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest && m !== crmManifest && m !== payrollManifest)) {
       expect(manifest.permissions).toEqual([]);
     }
   });
@@ -181,6 +205,11 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
     const declared = Object.fromEntries(crmManifest.permissions.map((p) => [p.permissionKey, p.action]));
     expect(declared).toEqual(APPROVED_CRM_PERMISSIONS);
   });
+
+  it("Payroll declares exactly the approved Employee permissions", () => {
+    const declared = Object.fromEntries(payrollManifest.permissions.map((p) => [p.permissionKey, p.action]));
+    expect(declared).toEqual(APPROVED_PAYROLL_PERMISSIONS);
+  });
 });
 
 describe("registerManifestPermissions (ADR-009 §2)", () => {
@@ -194,10 +223,11 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
       ...Object.keys(APPROVED_PURCHASE_PERMISSIONS),
       ...Object.keys(APPROVED_BANKING_PERMISSIONS),
       ...Object.keys(APPROVED_CRM_PERMISSIONS),
+      ...Object.keys(APPROVED_PAYROLL_PERMISSIONS),
     ];
     expect(registered.sort()).toEqual(expectedKeys.sort());
     expect([...store.keys()].sort()).toEqual(expectedKeys.sort());
-    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS, ...APPROVED_CRM_PERMISSIONS })) {
+    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS, ...APPROVED_CRM_PERMISSIONS, ...APPROVED_PAYROLL_PERMISSIONS })) {
       expect(store.get(key)?.action).toBe(action);
     }
   });
@@ -210,7 +240,7 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
     await registerManifestPermissions(MODULE_MANIFESTS, deps);
 
     expect(deps.repository.createPermission).not.toHaveBeenCalled();
-    expect(store.size).toBe(110);
+    expect(store.size).toBe(130);
   });
 
   it("fails loudly on a conflicting existing definition instead of overwriting it", async () => {
