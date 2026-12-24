@@ -1,7 +1,10 @@
-import { grantRolePermissions, BANKING_GRANTS, CRM_GRANTS, PAYROLL_GRANTS, PLATFORM_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS, REPORTING_GRANTS } from "./roles.seed";
+import { grantRolePermissions, BANKING_GRANTS, COMPLETION_GRANTS, CRM_GRANTS, PAYROLL_GRANTS, PLATFORM_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS, REPORTING_GRANTS } from "./roles.seed";
 import { auditManifest } from "../../../shared/audit/module.manifest";
 import { notificationManifest } from "../../../shared/notification/module.manifest";
 import { platformManifest } from "../../../shared/platform/module.manifest";
+import { governanceManifest } from "../../../shared/governance/module.manifest";
+import { accountingExtManifest } from "../../../shared/accounting-ext/module.manifest";
+import { inventoryExtManifest } from "../../../shared/inventory-ext/module.manifest";
 import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { bankingManifest } from "../../../shared/banking/module.manifest";
@@ -119,6 +122,15 @@ describe("approved Price List grants (shared/sales/permission-matrix.md, ADR-009
       ...platformManifest.permissions,
     ].map((p) => p.permissionKey);
     expect([...(PLATFORM_GRANTS.Administrator ?? [])].sort()).toEqual(expected.sort());
+  });
+
+  it("Administrator receives all Wave A/B/C completion permissions", () => {
+    const expected = [
+      ...governanceManifest.permissions,
+      ...accountingExtManifest.permissions,
+      ...inventoryExtManifest.permissions,
+    ].map((p) => p.permissionKey);
+    expect([...(COMPLETION_GRANTS.Administrator ?? [])].sort()).toEqual(expected.sort());
   });
 });
 

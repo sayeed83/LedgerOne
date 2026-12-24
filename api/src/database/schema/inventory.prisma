@@ -280,6 +280,9 @@ model Product {
   /// Batch-tracking configuration (00_BUSINESS_RULES.md Ch.40.6/40.9: "Product configured as Batch-tracked (Ch.34 attribute)" / "must be configured as Batch-tracked") — added by the Batch (Ch.40) milestone, extending this already-shipped Product table because Ch.40 explicitly requires it, not a Ch.34-originated field. Defaults `false` for backward compatibility with every existing Product row. BAT-001's "every Stock Movement... must reference a specific Batch" enforcement (checking this flag before requiring `StockMovement.batchId`) is a Business-layer concern, not a DB CHECK constraint.
   isBatchTracked Boolean @default(false) @map("is_batch_tracked")
 
+  /// Serial-number tracking configuration (Ch.41, ADR-044). Defaults `false` for backward compatibility.
+  isSerialTracked Boolean @default(false) @map("is_serial_tracked")
+
   /// Product lifecycle state (00_BUSINESS_RULES.md Ch.34.5): Draft, Active, Discontinued.
   status ProductStatus @default(DRAFT) @map("status")
 

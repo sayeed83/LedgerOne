@@ -1,0 +1,100 @@
+// Inventory Extensions schema (Ch.41 Serial Numbers, Ch.43 Stock Valuation — ADR-044).
+
+enum SerialNumberStatus {
+  IN_STOCK
+  SOLD
+  RETURNED
+  DISPOSED
+
+  @@map("serial_number_status")
+}
+
+enum StockValuationMethod {
+  FIFO
+  WEIGHTED_AVERAGE
+
+  @@map("stock_valuation_method")
+}
+
+/// Individually tracked Serial Number per unit (Ch.41, SER-001–SER-003).
+model SerialNumber {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid        String             @db.Char(36) @map("company_uuid")
+  productUuid        String             @db.Char(36) @map("product_uuid")
+  serialNumber       String             @db.VarChar(100) @map("serial_number")
+  status             SerialNumberStatus @default(IN_STOCK) @map("status")
+  warehouseUuid      String?            @db.Char(36) @map("warehouse_uuid")
+  /// Cross-module FK-002 reference to Sales Customer (SER-003, ADR-044).
+  customerUuid       String?            @db.Char(36) @map("customer_uuid")
+  warrantyExpiryDate DateTime?          @db.DateTime(3) @map("warranty_expiry_date")
+  notes              String?            @db.VarChar(255) @map("notes")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  movementLinks StockMovementSerial[]
+
+  /// SER-001: never reused within a Company.
+  @@unique([tenantId, companyUuid, serialNumber], map: "uq_serial_numbers_tenant_company_serial")
+  @@index([tenantId, productUuid, status], map: "idx_serial_numbers_tenant_product_status")
+  @@map("serial_numbers")
+}
+
+/// Join table allowing one Stock Movement to reference N Serial Numbers (SER-002, ADR-044).
+model StockMovementSerial {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  stockMovementUuid String       @db.Char(36) @map("stock_movement_uuid")
+  serialNumberId    BigInt       @db.UnsignedBigInt @map("serial_number_id")
+  serialNumber      SerialNumber @relation(fields: [serialNumberId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+
+  @@unique([stockMovementUuid, serialNumberId], map: "uq_stock_movement_serials_pair")
+  @@map("stock_movement_serials")
+}
+
+/// Company-wide Stock Valuation policy (Ch.43, VAL-001, VAL-003).
+model StockValuationPolicy {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid        String               @db.Char(36) @map("company_uuid")
+  method             StockValuationMethod @default(FIFO) @map("method")
+  lastChangeReason   String?              @db.VarChar(255) @map("last_change_reason")
+  policyChangedAt    DateTime?            @db.DateTime(3) @map("policy_changed_at")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@unique([tenantId, companyUuid], map: "uq_stock_valuation_policies_tenant_company")
+  @@map("stock_valuation_policies")
+}
+
+/// Incoming FIFO / Weighted-Average cost layer per Product & Warehouse (Ch.43, VAL-002).
+model StockValuationLayer {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid       String   @db.Char(36) @map("company_uuid")
+  productUuid       String   @db.Char(36) @map("product_uuid")
+  warehouseUuid     String   @db.Char(36) @map("warehouse_uuid")
+  quantityReceived  Decimal  @db.Decimal(18, 6) @map("quantity_received")
+  quantityRemaining Decimal  @db.Decimal(18, 6) @map("quantity_remaining")
+  unitCost          Decimal  @db.Decimal(20, 4) @map("unit_cost")
+  receivedAt        DateTime @db.DateTime(3) @map("received_at")
+  referenceUuid     String?  @db.Char(36) @map("reference_uuid")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@index([tenantId, companyUuid, productUuid, receivedAt], map: "idx_stock_valuation_layers_lookup")
+  @@map("stock_valuation_layers")
+}

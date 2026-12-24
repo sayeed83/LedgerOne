@@ -1,0 +1,138 @@
+// Governance Bounded Context schema (Ch.8 Time Zone, Ch.9 Business Locations, Ch.13 Approval Workflow, Ch.14 Delegation — ADR-042).
+
+enum BusinessLocationType {
+  REGISTERED
+  BILLING
+  SHIPPING
+  WAREHOUSE
+
+  @@map("business_location_type")
+}
+
+enum ApprovalRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("approval_request_status")
+}
+
+/// Authoritative Time Zone configuration per Tenant, Company, or Branch (Ch.8, TZ-001, TZ-002).
+model TimeZoneSetting {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  /// Nullable for Tenant-wide default; set for Company/Branch override.
+  companyUuid String? @db.Char(36) @map("company_uuid")
+  branchUuid  String? @db.Char(36) @map("branch_uuid")
+  ianaZone    String  @db.VarChar(80) @map("iana_zone")
+  isDefault   Boolean @default(false) @map("is_default")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@index([tenantId, companyUuid, branchUuid], map: "idx_time_zone_settings_scope")
+  @@map("time_zone_settings")
+}
+
+/// Dedicated Business Location entity determining tax jurisdiction (Ch.9, LOC-001, LOC-002).
+model BusinessLocation {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid         String               @db.Char(36) @map("company_uuid")
+  branchUuid          String?              @db.Char(36) @map("branch_uuid")
+  name                String               @db.VarChar(120) @map("name")
+  locationType        BusinessLocationType @map("location_type")
+  addressLine1        String               @db.VarChar(255) @map("address_line1")
+  addressLine2        String?              @db.VarChar(255) @map("address_line2")
+  city                String?              @db.VarChar(120) @map("city")
+  region              String?              @db.VarChar(120) @map("region")
+  postalCode          String?              @db.VarChar(20) @map("postal_code")
+  /// Mandatory ISO 3166-1 alpha-2 Country Code (LOC-001).
+  countryCode         String               @db.Char(2) @map("country_code")
+  /// Optional default Tax Group UUID for transactions originating here (LOC-002).
+  defaultTaxGroupUuid String?              @db.Char(36) @map("default_tax_group_uuid")
+  isActive            Boolean              @default(true) @map("is_active")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([tenantId, companyUuid, locationType], map: "idx_business_locations_tenant_company_type")
+  @@map("business_locations")
+}
+
+/// Configurable Approval Workflow definition per entity type & threshold (Ch.13, APR-001, APR-004).
+model ApprovalWorkflow {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid     String  @db.Char(36) @map("company_uuid")
+  entityType      String  @db.VarChar(80) @map("entity_type")
+  name            String  @db.VarChar(120) @map("name")
+  thresholdAmount Decimal @default(0) @db.Decimal(20, 4) @map("threshold_amount")
+  approverRole    String  @db.VarChar(80) @map("approver_role")
+  isActive        Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  requests ApprovalRequest[]
+
+  @@unique([tenantId, companyUuid, entityType, name], map: "uq_approval_workflows_tenant_company_entity_name")
+  @@index([tenantId, companyUuid, entityType], map: "idx_approval_workflows_tenant_company_entity")
+  @@map("approval_workflows")
+}
+
+/// Runtime Approval Request enforcing segregation of duties (APR-002) and resubmission (APR-003).
+model ApprovalRequest {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid       String                @db.Char(36) @map("company_uuid")
+  workflowId        BigInt                @db.UnsignedBigInt @map("workflow_id")
+  workflow          ApprovalWorkflow      @relation(fields: [workflowId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  entityType        String                @db.VarChar(80) @map("entity_type")
+  entityUuid        String                @db.Char(36) @map("entity_uuid")
+  amount            Decimal               @default(0) @db.Decimal(20, 4) @map("amount")
+  status            ApprovalRequestStatus @default(PENDING) @map("status")
+  submitterUserUuid String                @db.Char(36) @map("submitter_user_uuid")
+  approverUserUuid  String?               @db.Char(36) @map("approver_user_uuid")
+  decisionNotes     String?               @db.VarChar(500) @map("decision_notes")
+  decidedAt         DateTime?             @db.DateTime(3) @map("decided_at")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@index([tenantId, companyUuid, status], map: "idx_approval_requests_tenant_company_status")
+  @@index([workflowId], map: "idx_approval_requests_workflow_id")
+  @@map("approval_requests")
+}
+
+/// Time-bounded authority Delegation from one User to another (Ch.14).
+model Delegation {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid      String   @db.Char(36) @map("company_uuid")
+  delegatorUserUuid String  @db.Char(36) @map("delegator_user_uuid")
+  delegateUserUuid  String  @db.Char(36) @map("delegate_user_uuid")
+  scope            String   @db.VarChar(120) @map("scope")
+  startDate        DateTime @db.DateTime(3) @map("start_date")
+  endDate          DateTime @db.DateTime(3) @map("end_date")
+  reason           String?  @db.VarChar(255) @map("reason")
+  isActive         Boolean  @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@index([tenantId, companyUuid, delegatorUserUuid], map: "idx_delegations_tenant_company_delegator")
+  @@index([tenantId, delegateUserUuid, isActive], map: "idx_delegations_tenant_delegate_active")
+  @@map("delegations")
+}

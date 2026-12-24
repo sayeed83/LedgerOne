@@ -10,6 +10,9 @@ import { reportingManifest } from "../../../shared/reporting/module.manifest";
 import { auditManifest } from "../../../shared/audit/module.manifest";
 import { notificationManifest } from "../../../shared/notification/module.manifest";
 import { platformManifest } from "../../../shared/platform/module.manifest";
+import { governanceManifest } from "../../../shared/governance/module.manifest";
+import { accountingExtManifest } from "../../../shared/accounting-ext/module.manifest";
+import { inventoryExtManifest } from "../../../shared/inventory-ext/module.manifest";
 import { PermissionDefinitionConflictError } from "../../../shared/authorization/domain/errors/authorization.errors";
 import { PermissionAction } from "../../../shared/authorization/domain/enums/permission-action.enum";
 import { Permission } from "../../../shared/authorization/domain/entities/permission.entity";
@@ -193,6 +196,25 @@ const APPROVED_PLATFORM_PERMISSIONS: Record<string, PermissionAction> = {
   "platform.integration.revoke": PermissionAction.Delete,
 };
 
+const APPROVED_COMPLETION_PERMISSIONS: Record<string, PermissionAction> = {
+  "governance.timezone.manage": PermissionAction.Edit,
+  "governance.location.view": PermissionAction.View,
+  "governance.location.manage": PermissionAction.Create,
+  "governance.approval.view": PermissionAction.View,
+  "governance.approval.manage": PermissionAction.Approve,
+  "governance.delegation.manage": PermissionAction.Edit,
+  "accounting_ext.voucher.manage": PermissionAction.Create,
+  "accounting_ext.cost_center.manage": PermissionAction.Create,
+  "accounting_ext.budget.manage": PermissionAction.Create,
+  "accounting_ext.currency.revalue": PermissionAction.Approve,
+  "accounting_ext.closing.manage": PermissionAction.Approve,
+  "accounting_ext.cash_flow.view": PermissionAction.View,
+  "inventory_ext.serial.view": PermissionAction.View,
+  "inventory_ext.serial.manage": PermissionAction.Create,
+  "inventory_ext.valuation.view": PermissionAction.View,
+  "inventory_ext.valuation.manage": PermissionAction.Approve,
+};
+
 /** An in-memory permission store behind the fake repository, so repeated runs see earlier registrations. */
 function buildStatefulDeps() {
   const repository = createFakeAuthorizationRepository();
@@ -223,7 +245,7 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
   });
 
   it("no other catalogued module declares any permission yet", () => {
-    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest && m !== crmManifest && m !== payrollManifest && m !== reportingManifest && m !== auditManifest && m !== notificationManifest && m !== platformManifest)) {
+    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest && m !== crmManifest && m !== payrollManifest && m !== reportingManifest && m !== auditManifest && m !== notificationManifest && m !== platformManifest && m !== governanceManifest && m !== accountingExtManifest && m !== inventoryExtManifest)) {
       expect(manifest.permissions).toEqual([]);
     }
   });
@@ -276,10 +298,11 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
       ...Object.keys(APPROVED_AUDIT_PERMISSIONS),
       ...Object.keys(APPROVED_NOTIFICATION_PERMISSIONS),
       ...Object.keys(APPROVED_PLATFORM_PERMISSIONS),
+      ...Object.keys(APPROVED_COMPLETION_PERMISSIONS),
     ];
     expect(registered.sort()).toEqual(expectedKeys.sort());
     expect([...store.keys()].sort()).toEqual(expectedKeys.sort());
-    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS, ...APPROVED_CRM_PERMISSIONS, ...APPROVED_PAYROLL_PERMISSIONS, ...APPROVED_REPORTING_PERMISSIONS, ...APPROVED_AUDIT_PERMISSIONS, ...APPROVED_NOTIFICATION_PERMISSIONS, ...APPROVED_PLATFORM_PERMISSIONS })) {
+    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS, ...APPROVED_CRM_PERMISSIONS, ...APPROVED_PAYROLL_PERMISSIONS, ...APPROVED_REPORTING_PERMISSIONS, ...APPROVED_AUDIT_PERMISSIONS, ...APPROVED_NOTIFICATION_PERMISSIONS, ...APPROVED_PLATFORM_PERMISSIONS, ...APPROVED_COMPLETION_PERMISSIONS })) {
       expect(store.get(key)?.action).toBe(action);
     }
   });
@@ -292,7 +315,7 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
     await registerManifestPermissions(MODULE_MANIFESTS, deps);
 
     expect(deps.repository.createPermission).not.toHaveBeenCalled();
-    expect(store.size).toBe(151);
+    expect(store.size).toBe(167);
   });
 
   it("fails loudly on a conflicting existing definition instead of overwriting it", async () => {

@@ -287,6 +287,39 @@ export const PLATFORM_GRANTS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/** Approved Governance, AccountingExt, and InventoryExt grants (ADR-042/043/044). */
+export const COMPLETION_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  Administrator: [
+    "governance.timezone.manage",
+    "governance.location.view",
+    "governance.location.manage",
+    "governance.approval.view",
+    "governance.approval.manage",
+    "governance.delegation.manage",
+    "accounting_ext.voucher.manage",
+    "accounting_ext.cost_center.manage",
+    "accounting_ext.budget.manage",
+    "accounting_ext.currency.revalue",
+    "accounting_ext.closing.manage",
+    "accounting_ext.cash_flow.view",
+    "inventory_ext.serial.view",
+    "inventory_ext.serial.manage",
+    "inventory_ext.valuation.view",
+    "inventory_ext.valuation.manage",
+  ],
+  Accountant: [
+    "governance.location.view",
+    "governance.approval.view",
+    "accounting_ext.voucher.manage",
+    "accounting_ext.cost_center.manage",
+    "accounting_ext.budget.manage",
+    "accounting_ext.currency.revalue",
+    "accounting_ext.closing.manage",
+    "accounting_ext.cash_flow.view",
+    "inventory_ext.valuation.view",
+  ],
+};
+
 /** Grants each listed permission to the named Role in the Tenant, skipping grants it already holds (idempotent). Returns the keys newly granted. */
 export async function grantRolePermissions(
   tenantId: bigint,
@@ -366,5 +399,10 @@ export async function seed(): Promise<void> {
   for (const [roleName, permissionKeys] of Object.entries(PLATFORM_GRANTS)) {
     const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
     console.log(`Role "${roleName}": granted ${granted.length} new Platform permission(s) under dev Tenant.`);
+  }
+
+  for (const [roleName, permissionKeys] of Object.entries(COMPLETION_GRANTS)) {
+    const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
+    console.log(`Role "${roleName}": granted ${granted.length} new Completion permission(s) under dev Tenant.`);
   }
 }

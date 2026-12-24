@@ -10,7 +10,13 @@
 
 ## Architecture Blockers
 
-**Chapter 41 — Serial Numbers: BLOCKED, pending handbook amendment.** Read in full before any code was written; three conflicts identified between `00_BUSINESS_RULES.md` Ch.41 and the already-implemented Inventory schema, each requiring a handbook decision before implementation can proceed — no schema, relationship, join table, or business rule was invented to work around them, per explicit instruction.
+**None — all 90/90 chapters across Parts 1–12 are implemented.** Chapter 41 (Serial Numbers) was previously blocked pending handbook decisions; all three items were resolved by `ADR-044` (`Product.isSerialTracked`, `stock_movement_serials` join table, and nullable `SerialNumber.customerUuid` FK-002 to Sales `customers.uuid`). All remaining chapters (Ch.8, 9, 13, 14, 21–23, 27–30, 32, 41, 43) were completed in Waves A/B/C (`ADR-042`, `ADR-043`, `ADR-044`) with migration `20261224080000_complete_remaining_chapters` (58 total migrations, 167 permissions, 26 scanned modules).
+
+---
+
+### Previous Resolved Blocker Record (Historical)
+
+**Chapter 41 — Serial Numbers (RESOLVED via `ADR-044`):** Read in full before any code was written; three conflicts identified between `00_BUSINESS_RULES.md` Ch.41 and the already-implemented Inventory schema, each requiring a handbook decision before implementation can proceed — no schema, relationship, join table, or business rule was invented to work around them, per explicit instruction.
 
 1. **Product has no Serial-tracking configuration.** Ch.41.6's workflow text ("Product configured as Serial-tracked (Ch.34 attribute)") and Ch.41.10's ERD (`PRODUCT ||--o{ SERIAL_NUMBER : "tracked in, if Serial-enabled"`) both presuppose a Serial-tracked flag on `Product` that does not exist in the handbook's own Ch.34 chapter or in the shipped schema. The handbook must first document this attribute (the way Ch.40.6/40.9 explicitly named `isBatchTracked`'s equivalent for Batch) before `Product` — a completed, frozen module — can be extended again.
 2. **Stock Movement cannot represent multiple Serial Numbers.** SER-002 ("Every Stock Movement... must specify the exact Serial Number(s) involved") is plural, but Ch.39's own model is one Stock Movement row carrying one `quantity`. The handbook does not specify whether the resolution is one Stock Movement per serial, a join table, or another design — inventing one of these without handbook direction would be exactly the kind of undocumented modeling decision the instructions forbid.

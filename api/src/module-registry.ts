@@ -86,6 +86,14 @@ import {
   createDefaultExportRouter,
   createDefaultImportRouter,
 } from "./shared/platform";
+import {
+  createApprovalWorkflowRouter,
+  createBusinessLocationRouter,
+  createDelegationRouter,
+  createTimeZoneRouter,
+} from "./shared/governance";
+import { createAccountingExtRouter } from "./shared/accounting-ext";
+import { createInventoryExtRouter } from "./shared/inventory-ext";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
 import { ModuleManifest } from "./common/types/module-manifest.interface";
@@ -104,6 +112,9 @@ import { reportingManifest } from "./shared/reporting/module.manifest";
 import { auditManifest } from "./shared/audit/module.manifest";
 import { notificationManifest } from "./shared/notification/module.manifest";
 import { platformManifest } from "./shared/platform/module.manifest";
+import { governanceManifest } from "./shared/governance/module.manifest";
+import { accountingExtManifest } from "./shared/accounting-ext/module.manifest";
+import { inventoryExtManifest } from "./shared/inventory-ext/module.manifest";
 
 /**
  * Explicit catalog of the live modules' manifests (PROJECT_DIRECTORY.md
@@ -129,6 +140,9 @@ export const MODULE_MANIFESTS: readonly ModuleManifest[] = [
   auditManifest,
   notificationManifest,
   platformManifest,
+  governanceManifest,
+  accountingExtManifest,
+  inventoryExtManifest,
 ];
 
 export function registerModules(app: Express): void {
@@ -450,5 +464,47 @@ export function registerModules(app: Express): void {
     jwtAuthMiddleware,
     createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
     createDefaultApiIntegrationRouter(),
+  );
+
+  app.use(
+    "/api/v1/time-zones",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createTimeZoneRouter(),
+  );
+
+  app.use(
+    "/api/v1/business-locations",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createBusinessLocationRouter(),
+  );
+
+  app.use(
+    "/api/v1/approval-workflows",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createApprovalWorkflowRouter(),
+  );
+
+  app.use(
+    "/api/v1/delegations",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDelegationRouter(),
+  );
+
+  app.use(
+    "/api/v1/accounting-ext",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createAccountingExtRouter(),
+  );
+
+  app.use(
+    "/api/v1/inventory-ext",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createInventoryExtRouter(),
   );
 }
