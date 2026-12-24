@@ -230,6 +230,63 @@ export const PAYROLL_GRANTS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/** Approved Reporting grants per standard Role (shared/reporting/permission-matrix.md, ADR-040). */
+export const REPORTING_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  Accountant: [
+    "reporting.report.view",
+    "reporting.dashboard.view",
+    "reporting.dashboard.manage",
+    "reporting.kpi.view",
+    "reporting.kpi.manage",
+  ],
+  "Sales Manager": [
+    "reporting.report.view",
+    "reporting.dashboard.view",
+    "reporting.kpi.view",
+  ],
+  "Purchase Manager": [
+    "reporting.report.view",
+    "reporting.dashboard.view",
+    "reporting.kpi.view",
+  ],
+  "HR Manager": [
+    "reporting.report.view",
+    "reporting.dashboard.view",
+    "reporting.kpi.view",
+  ],
+};
+
+/** Approved Part 12 Platform grants per standard Role (ADR-041). */
+export const PLATFORM_GRANTS: Readonly<Record<string, readonly string[]>> = {
+  Administrator: [
+    "audit.log.view",
+    "audit.log.record",
+    "notification.notification.view",
+    "notification.notification.send",
+    "notification.preference.manage",
+    "platform.attachment.view",
+    "platform.attachment.create",
+    "platform.attachment.delete",
+    "platform.import.view",
+    "platform.import.execute",
+    "platform.export.view",
+    "platform.export.execute",
+    "platform.integration.view",
+    "platform.integration.create",
+    "platform.integration.authorize",
+    "platform.integration.revoke",
+  ],
+  Accountant: [
+    "audit.log.view",
+    "notification.notification.view",
+    "notification.preference.manage",
+    "platform.attachment.view",
+    "platform.attachment.create",
+    "platform.export.view",
+    "platform.export.execute",
+  ],
+};
+
 /** Grants each listed permission to the named Role in the Tenant, skipping grants it already holds (idempotent). Returns the keys newly granted. */
 export async function grantRolePermissions(
   tenantId: bigint,
@@ -299,5 +356,15 @@ export async function seed(): Promise<void> {
   for (const [roleName, permissionKeys] of Object.entries(PAYROLL_GRANTS)) {
     const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
     console.log(`Role "${roleName}": granted ${granted.length} new Payroll permission(s) under dev Tenant.`);
+  }
+
+  for (const [roleName, permissionKeys] of Object.entries(REPORTING_GRANTS)) {
+    const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
+    console.log(`Role "${roleName}": granted ${granted.length} new Reporting permission(s) under dev Tenant.`);
+  }
+
+  for (const [roleName, permissionKeys] of Object.entries(PLATFORM_GRANTS)) {
+    const granted = await grantRolePermissions(tenant.id, roleName, permissionKeys, authDeps);
+    console.log(`Role "${roleName}": granted ${granted.length} new Platform permission(s) under dev Tenant.`);
   }
 }

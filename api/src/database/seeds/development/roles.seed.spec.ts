@@ -1,9 +1,13 @@
-import { grantRolePermissions, BANKING_GRANTS, CRM_GRANTS, PAYROLL_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS } from "./roles.seed";
+import { grantRolePermissions, BANKING_GRANTS, CRM_GRANTS, PAYROLL_GRANTS, PLATFORM_GRANTS, PRICE_LIST_GRANTS, PURCHASE_GRANTS, REPORTING_GRANTS } from "./roles.seed";
+import { auditManifest } from "../../../shared/audit/module.manifest";
+import { notificationManifest } from "../../../shared/notification/module.manifest";
+import { platformManifest } from "../../../shared/platform/module.manifest";
 import { salesManifest } from "../../../shared/sales/module.manifest";
 import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { bankingManifest } from "../../../shared/banking/module.manifest";
 import { crmManifest } from "../../../shared/crm/module.manifest";
 import { payrollManifest } from "../../../shared/payroll/module.manifest";
+import { reportingManifest } from "../../../shared/reporting/module.manifest";
 import { buildPermission, buildRole, createFakeAuthorizationRepository } from "../../../shared/authorization/business/test-support/fixtures";
 
 const TENANT_ID = 1n;
@@ -93,6 +97,28 @@ describe("approved Price List grants (shared/sales/permission-matrix.md, ADR-009
       "payroll.run.post",
       "payroll.payslip.view",
     ]);
+  });
+
+  it("Accountant receives all declared Reporting permissions and operational managers receive view", () => {
+    expect([...(REPORTING_GRANTS.Accountant ?? [])].sort()).toEqual(
+      reportingManifest.permissions.map((p) => p.permissionKey).sort(),
+    );
+    for (const roleName of ["Sales Manager", "Purchase Manager", "HR Manager"]) {
+      expect(REPORTING_GRANTS[roleName]).toEqual([
+        "reporting.report.view",
+        "reporting.dashboard.view",
+        "reporting.kpi.view",
+      ]);
+    }
+  });
+
+  it("Administrator receives all Part 12 Audit, Notification, and Platform permissions", () => {
+    const expected = [
+      ...auditManifest.permissions,
+      ...notificationManifest.permissions,
+      ...platformManifest.permissions,
+    ].map((p) => p.permissionKey);
+    expect([...(PLATFORM_GRANTS.Administrator ?? [])].sort()).toEqual(expected.sort());
   });
 });
 

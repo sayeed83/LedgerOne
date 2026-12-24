@@ -88,6 +88,15 @@ export const NAVIGATION_ITEMS: NavItem[] = [
   { label: "Salary Structures", href: "/salary-structures", icon: CoinsIcon, group: "Payroll" },
   { label: "Payroll Runs", href: "/payroll-runs", icon: BookOpenIcon, group: "Payroll" },
   { label: "Payslips", href: "/payslips", icon: BookOpenIcon, group: "Payroll" },
+  { label: "Reports", href: "/reports", icon: BarChartIcon, group: "Reporting" },
+  { label: "Dashboards", href: "/dashboards", icon: GridIcon, group: "Reporting" },
+  { label: "KPIs", href: "/kpis", icon: PercentIcon, group: "Reporting" },
+  { label: "Audit Logs", href: "/audit-logs", icon: ShieldCheckIcon, group: "Platform" },
+  { label: "Notifications", href: "/notifications", icon: ListIcon, group: "Platform" },
+  { label: "Attachments", href: "/attachments", icon: LayersIcon, group: "Platform" },
+  { label: "Imports", href: "/imports", icon: ArrowsRightLeftIcon, group: "Platform" },
+  { label: "Exports", href: "/exports", icon: BarChartIcon, group: "Platform" },
+  { label: "API Integrations", href: "/api-integrations", icon: KeyIcon, group: "Platform" },
 ];
 
 // One icon per group header — deliberately distinct from any single item's
@@ -102,6 +111,8 @@ const GROUP_ICONS: Record<string, (props: IconProps) => JSX.Element> = {
   Banking: CoinsIcon,
   CRM: UsersIcon,
   Payroll: ShieldCheckIcon,
+  Reporting: BarChartIcon,
+  Platform: ShieldCheckIcon,
 };
 
 export interface NavLinkEntry {

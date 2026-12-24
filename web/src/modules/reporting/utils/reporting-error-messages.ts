@@ -1,12 +1,5 @@
 import type { ApiError } from "@/services/api-client";
 
-// ERR-002/003: known error codes the Financial Reporting engine's own
-// endpoints can return (mirroring the backend's own Accounting
-// domain-error-http-mapping.ts) map to specific, actionable copy; anything
-// unmapped falls back to a safe generic message. Duplicated rather than
-// imported from Accounting's own `accounting-error-messages.ts` — every
-// module keeps its own copy of this pattern (mirrors
-// `use-companies-for-select.ts`'s own cross-module duplication precedent).
 const REPORTING_ERROR_MESSAGES: Record<string, string> = {
   ACC_FISCAL_PERIOD_NOT_FOUND: "This Fiscal Period could not be found. It may have been removed.",
   ACC_FINANCIAL_YEAR_NOT_FOUND: "This Financial Year could not be found. It may have been removed.",
@@ -16,11 +9,17 @@ const REPORTING_ERROR_MESSAGES: Record<string, string> = {
   ACC_DOMAIN_ERROR: "Please check the highlighted fields and try again.",
   VALIDATION_ERROR: "Please check the highlighted fields and try again.",
   NETWORK_ERROR: "Unable to reach the server. Check your connection and try again.",
+  REPORTING_PERMISSION_DENIED: "You do not have permission to perform this reporting action.",
+  REPORTING_DASHBOARD_NOT_FOUND: "Dashboard configuration was not found.",
+  REPORTING_DASHBOARD_NAME_EXISTS: "A dashboard with this name already exists for the company.",
+  REPORTING_KPI_NOT_FOUND: "KPI definition was not found.",
+  REPORTING_KPI_CODE_EXISTS: "A KPI with this code already exists for the company.",
+  REPORTING_VALIDATION_ERROR: "Please review the reporting configuration fields and try again.",
 };
 
 export function getReportingErrorMessage(error: ApiError | null | undefined): string | undefined {
   if (!error) {
     return undefined;
   }
-  return REPORTING_ERROR_MESSAGES[error.code] ?? "Something went wrong. Please try again.";
+  return REPORTING_ERROR_MESSAGES[error.code] ?? error.message ?? "Something went wrong. Please try again.";
 }

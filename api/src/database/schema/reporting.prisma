@@ -1,0 +1,90 @@
+// Reporting Bounded Context schema (00_BUSINESS_RULES.md Part 11, Ch.81–84, ADR-040).
+
+/// Deterministic KPI metric formulas supported by the Reporting read model (Ch.84, KPI-001).
+enum KpiMetricKey {
+  NET_REVENUE
+  OUTSTANDING_AR
+  OUTSTANDING_AP
+  WEIGHTED_PIPELINE
+  OPEN_OPPORTUNITY_COUNT
+  ACTIVE_EMPLOYEES
+  PAYROLL_GROSS_COST
+  LEAD_CONVERSION_RATE
+  GROSS_MARGIN_PERCENT
+
+  @@map("kpi_metric_key")
+}
+
+/// Display unit for a KPI target and actual value (Ch.84).
+enum KpiUnit {
+  CURRENCY
+  PERCENT
+  COUNT
+  DAYS
+
+  @@map("kpi_unit")
+}
+
+/// Calculation cadence matching underlying data freshness (Ch.84, KPI-003).
+enum KpiCadence {
+  REAL_TIME
+  DAILY
+  MONTHLY
+  QUARTERLY
+
+  @@map("kpi_cadence")
+}
+
+/// Role-scoped Dashboard configuration presenting cross-module read-model widgets (Ch.83, DSH-001–DSH-003).
+model Dashboard {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid String  @db.Char(36) @map("company_uuid")
+  name        String  @db.VarChar(120) @map("name")
+  description String? @db.VarChar(255) @map("description")
+  /// Role scope for visibility governance (Ch.11, DSH-003).
+  roleName    String  @db.VarChar(80) @map("role_name")
+  isDefault   Boolean @default(false) @map("is_default")
+  /// Ordered list of validated widget keys rendered from the Reporting read model.
+  widgets     Json    @map("widgets")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([tenantId, companyUuid, name], map: "uq_dashboards_tenant_company_name")
+  @@index([tenantId, companyUuid], map: "idx_dashboards_tenant_company")
+  @@map("dashboards")
+}
+
+/// Documented KPI definition with target and calculation cadence (Ch.84, KPI-001–KPI-003).
+model KpiDefinition {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid        String       @db.Char(36) @map("company_uuid")
+  code               String       @db.VarChar(50) @map("code")
+  name               String       @db.VarChar(120) @map("name")
+  formulaDescription String       @db.VarChar(500) @map("formula_description")
+  metricKey          KpiMetricKey @map("metric_key")
+  unit               KpiUnit      @map("unit")
+  /// Nullable during baseline-establishment period (Ch.84.12).
+  targetValue        Decimal?     @db.Decimal(20, 4) @map("target_value")
+  cadence            KpiCadence   @default(MONTHLY) @map("cadence")
+  isActive           Boolean      @default(true) @map("is_active")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  createdBy BigInt?   @db.UnsignedBigInt @map("created_by")
+  updatedBy BigInt?   @db.UnsignedBigInt @map("updated_by")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@unique([tenantId, companyUuid, code], map: "uq_kpi_definitions_tenant_company_code")
+  @@index([tenantId, companyUuid], map: "idx_kpi_definitions_tenant_company")
+  @@map("kpi_definitions")
+}

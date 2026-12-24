@@ -1,0 +1,39 @@
+// Audit Bounded Context schema (00_BUSINESS_RULES.md Ch.85, AUD-101–AUD-104, ADR-041).
+
+/// Actor class recorded on an immutable Audit Log entry (Ch.85, Ch.90).
+enum AuditActorType {
+  USER
+  SYSTEM
+  API_INTEGRATION
+
+  @@map("audit_actor_type")
+}
+
+/// Immutable, append-only audit log entry capturing who/what/when/why (AUD-101–AUD-104).
+/// No `updatedAt`, `updatedBy`, or `deletedAt` — audit rows are never mutated or deleted.
+model AuditLog {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid   String?        @db.Char(36) @map("company_uuid")
+  actorUserUuid String         @db.Char(36) @map("actor_user_uuid")
+  actorType     AuditActorType @default(USER) @map("actor_type")
+  action        String         @db.VarChar(100) @map("action")
+  entityType    String         @db.VarChar(80) @map("entity_type")
+  entityUuid    String?        @db.Char(36) @map("entity_uuid")
+  beforeValues  Json?          @map("before_values")
+  afterValues   Json?          @map("after_values")
+  reason        String?        @db.VarChar(500) @map("reason")
+  ipAddress     String?        @db.VarChar(64) @map("ip_address")
+  userAgent     String?        @db.VarChar(255) @map("user_agent")
+  /// Strictest applicable statutory retention date (AUD-102).
+  retentionUntil DateTime?     @db.DateTime(3) @map("retention_until")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+
+  @@index([tenantId, createdAt], map: "idx_audit_logs_tenant_created_at")
+  @@index([tenantId, entityType, entityUuid], map: "idx_audit_logs_tenant_entity")
+  @@index([tenantId, actorUserUuid], map: "idx_audit_logs_tenant_actor")
+  @@map("audit_logs")
+}

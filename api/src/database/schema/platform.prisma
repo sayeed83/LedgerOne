@@ -1,0 +1,157 @@
+// Platform Bounded Context schema (00_BUSINESS_RULES.md Ch.87–90, ADR-041).
+
+/// Target business record type supported by bulk Imports (Ch.88, IMP-001).
+enum ImportTargetType {
+  PRODUCT
+  CUSTOMER
+  VENDOR
+  OPENING_BALANCE
+
+  @@map("import_target_type")
+}
+
+/// Bulk Import lifecycle (Ch.88.5).
+enum ImportJobStatus {
+  UPLOADED
+  VALIDATED
+  PROCESSING
+  COMPLETED
+  FAILED
+
+  @@map("import_job_status")
+}
+
+/// Exportable dataset / report type (Ch.89, EXP-001–EXP-003).
+enum ExportTargetType {
+  FINANCIAL_OVERVIEW
+  OPERATIONAL_REPORT
+  CUSTOMERS
+  VENDORS
+  INVOICES
+  EMPLOYEES
+  GST_SUMMARY
+
+  @@map("export_target_type")
+}
+
+/// Output format for an Export operation (Ch.89).
+enum ExportFormat {
+  CSV
+  JSON
+  PDF
+
+  @@map("export_format")
+}
+
+/// External API Integration lifecycle (Ch.90.5, API-001–API-003).
+enum ApiIntegrationStatus {
+  REQUESTED
+  AUTHORIZED
+  ACTIVE
+  REVOKED
+
+  @@map("api_integration_status")
+}
+
+/// Supporting file metadata associated with exactly one business record (Ch.87, ATC-001–ATC-003).
+model Attachment {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid           String    @db.Char(36) @map("company_uuid")
+  entityType            String    @db.VarChar(80) @map("entity_type")
+  entityUuid            String    @db.Char(36) @map("entity_uuid")
+  fileName              String    @db.VarChar(255) @map("file_name")
+  mimeType              String    @db.VarChar(120) @map("mime_type")
+  sizeBytes             Int       @db.UnsignedInt @map("size_bytes")
+  storageKey            String    @unique @db.VarChar(255) @map("storage_key")
+  /// Inherited parent permission key required to view this Attachment (ATC-003).
+  requiredPermissionKey String    @db.VarChar(120) @map("required_permission_key")
+  uploadedByUserUuid    String    @db.Char(36) @map("uploaded_by_user_uuid")
+  /// Deletion is blocked until after this date (ATC-002 / AUD-102).
+  retentionUntil        DateTime? @db.DateTime(3) @map("retention_until")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([tenantId, entityType, entityUuid], map: "idx_attachments_tenant_entity")
+  @@index([tenantId, companyUuid], map: "idx_attachments_tenant_company")
+  @@map("attachments")
+}
+
+/// Bulk Import job tracking row-level validation and partial-success results (Ch.88, IMP-001–IMP-003).
+model ImportJob {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid         String           @db.Char(36) @map("company_uuid")
+  targetType          ImportTargetType @map("target_type")
+  fileName            String           @db.VarChar(255) @map("file_name")
+  status              ImportJobStatus  @default(UPLOADED) @map("status")
+  totalRows           Int              @default(0) @db.UnsignedInt @map("total_rows")
+  successRows         Int              @default(0) @db.UnsignedInt @map("success_rows")
+  failedRows          Int              @default(0) @db.UnsignedInt @map("failed_rows")
+  errorReport         Json?            @map("error_report")
+  initiatedByUserUuid String           @db.Char(36) @map("initiated_by_user_uuid")
+  approvedByUserUuid  String?          @db.Char(36) @map("approved_by_user_uuid")
+  completedAt         DateTime?        @db.DateTime(3) @map("completed_at")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@index([tenantId, companyUuid, createdAt], map: "idx_import_jobs_tenant_company_created")
+  @@map("import_jobs")
+}
+
+/// Audit-tracked Export event record (Ch.89, EXP-001–EXP-003).
+model ExportLog {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid        String           @db.Char(36) @map("company_uuid")
+  targetType         ExportTargetType @map("target_type")
+  format             ExportFormat     @map("format")
+  dateFrom           DateTime?        @db.DateTime(3) @map("date_from")
+  dateTo             DateTime?        @db.DateTime(3) @map("date_to")
+  rowCount           Int              @default(0) @db.UnsignedInt @map("row_count")
+  exportedByUserUuid String           @db.Char(36) @map("exported_by_user_uuid")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+
+  @@index([tenantId, companyUuid, createdAt], map: "idx_export_logs_tenant_company_created")
+  @@map("export_logs")
+}
+
+/// Scoped external API Integration with hashed credentials and immediate revocation (Ch.90, API-001–API-003).
+model ApiIntegration {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid          String               @db.Char(36) @map("company_uuid")
+  name                 String               @db.VarChar(120) @map("name")
+  description          String?              @db.VarChar(255) @map("description")
+  clientId             String               @unique @db.VarChar(80) @map("client_id")
+  /// SHA-256 hash of the CSPRNG API key; raw secret is never stored.
+  secretHash           String?              @db.VarChar(128) @map("secret_hash")
+  secretPrefix         String?              @db.VarChar(16) @map("secret_prefix")
+  /// Explicit list of granted granular permission keys (API-001).
+  grantedScopes        Json                 @map("granted_scopes")
+  status               ApiIntegrationStatus @default(REQUESTED) @map("status")
+  authorizedByUserUuid String?              @db.Char(36) @map("authorized_by_user_uuid")
+  authorizedAt         DateTime?            @db.DateTime(3) @map("authorized_at")
+  revokedByUserUuid    String?              @db.Char(36) @map("revoked_by_user_uuid")
+  revokedAt            DateTime?            @db.DateTime(3) @map("revoked_at")
+  revocationReason     String?              @db.VarChar(255) @map("revocation_reason")
+
+  createdAt DateTime  @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime  @updatedAt @db.DateTime(3) @map("updated_at")
+  deletedAt DateTime? @db.DateTime(3) @map("deleted_at")
+
+  @@index([tenantId, companyUuid, status], map: "idx_api_integrations_tenant_company_status")
+  @@map("api_integrations")
+}

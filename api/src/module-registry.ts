@@ -73,6 +73,19 @@ import {
   createDefaultPayslipRouter,
   createDefaultSalaryStructureRouter,
 } from "./shared/payroll";
+import {
+  createDefaultDashboardRouter,
+  createDefaultKpiRouter,
+  createDefaultReportRouter,
+} from "./shared/reporting";
+import { createDefaultAuditRouter } from "./shared/audit";
+import { createDefaultNotificationRouter } from "./shared/notification";
+import {
+  createDefaultApiIntegrationRouter,
+  createDefaultAttachmentRouter,
+  createDefaultExportRouter,
+  createDefaultImportRouter,
+} from "./shared/platform";
 import { createJwtAuthMiddleware } from "./common/middleware/jwt-auth.middleware";
 import { createCurrentTenantMiddleware } from "./common/middleware/current-tenant.middleware";
 import { ModuleManifest } from "./common/types/module-manifest.interface";
@@ -87,6 +100,10 @@ import { purchaseManifest } from "./shared/purchase/module.manifest";
 import { bankingManifest } from "./shared/banking/module.manifest";
 import { crmManifest } from "./shared/crm/module.manifest";
 import { payrollManifest } from "./shared/payroll/module.manifest";
+import { reportingManifest } from "./shared/reporting/module.manifest";
+import { auditManifest } from "./shared/audit/module.manifest";
+import { notificationManifest } from "./shared/notification/module.manifest";
+import { platformManifest } from "./shared/platform/module.manifest";
 
 /**
  * Explicit catalog of the live modules' manifests (PROJECT_DIRECTORY.md
@@ -108,6 +125,10 @@ export const MODULE_MANIFESTS: readonly ModuleManifest[] = [
   bankingManifest,
   crmManifest,
   payrollManifest,
+  reportingManifest,
+  auditManifest,
+  notificationManifest,
+  platformManifest,
 ];
 
 export function registerModules(app: Express): void {
@@ -366,5 +387,68 @@ export function registerModules(app: Express): void {
     jwtAuthMiddleware,
     createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
     createDefaultPayslipRouter(),
+  );
+
+  app.use(
+    "/api/v1/reports",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultReportRouter(),
+  );
+
+  app.use(
+    "/api/v1/dashboards",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultDashboardRouter(),
+  );
+
+  app.use(
+    "/api/v1/kpis",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultKpiRouter(),
+  );
+
+  app.use(
+    "/api/v1/audit-logs",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultAuditRouter(),
+  );
+
+  app.use(
+    "/api/v1/notifications",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultNotificationRouter(),
+  );
+
+  app.use(
+    "/api/v1/attachments",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultAttachmentRouter(),
+  );
+
+  app.use(
+    "/api/v1/imports",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultImportRouter(),
+  );
+
+  app.use(
+    "/api/v1/exports",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultExportRouter(),
+  );
+
+  app.use(
+    "/api/v1/api-integrations",
+    jwtAuthMiddleware,
+    createCurrentTenantMiddleware({ rewriteHeaderAs: "decimal" }),
+    createDefaultApiIntegrationRouter(),
   );
 }

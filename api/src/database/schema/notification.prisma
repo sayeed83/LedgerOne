@@ -1,0 +1,76 @@
+// Notification Bounded Context schema (00_BUSINESS_RULES.md Ch.86, NTF-001–NTF-003, ADR-041).
+
+/// Delivery channel supported by Notifications (Ch.86, NTF-002).
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+
+  @@map("notification_channel")
+}
+
+/// Urgency level controlling digest batching vs. immediate delivery (Ch.86.12).
+enum NotificationSeverity {
+  INFO
+  ACTION_REQUIRED
+  URGENT
+
+  @@map("notification_severity")
+}
+
+/// Notification delivery/read status (Ch.86).
+enum NotificationStatus {
+  PENDING
+  SENT
+  READ
+  FAILED
+
+  @@map("notification_status")
+}
+
+/// Per-user channel preference defaulting to enabled in-app if unset (NTF-002).
+model NotificationPreference {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  userUuid      String              @db.Char(36) @map("user_uuid")
+  channel       NotificationChannel @map("channel")
+  isEnabled     Boolean             @default(true) @map("is_enabled")
+  digestEnabled Boolean             @default(false) @map("digest_enabled")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@unique([tenantId, userUuid, channel], map: "uq_notification_prefs_tenant_user_channel")
+  @@index([tenantId, userUuid], map: "idx_notification_prefs_tenant_user")
+  @@map("notification_preferences")
+}
+
+/// System-generated notification delivered best-effort without blocking business flows (NTF-003).
+model Notification {
+  id       BigInt @id @default(autoincrement()) @db.UnsignedBigInt @map("id")
+  uuid     String @unique @db.Char(36) @map("uuid")
+  tenantId BigInt @db.UnsignedBigInt @map("tenant_id")
+
+  companyUuid       String?              @db.Char(36) @map("company_uuid")
+  recipientUserUuid String               @db.Char(36) @map("recipient_user_uuid")
+  eventType         String               @db.VarChar(80) @map("event_type")
+  title             String               @db.VarChar(160) @map("title")
+  message           String               @db.VarChar(500) @map("message")
+  channel           NotificationChannel  @default(IN_APP) @map("channel")
+  severity          NotificationSeverity @default(INFO) @map("severity")
+  status            NotificationStatus   @default(SENT) @map("status")
+  referenceType     String?              @db.VarChar(80) @map("reference_type")
+  referenceUuid     String?              @db.Char(36) @map("reference_uuid")
+  sentAt            DateTime?            @db.DateTime(3) @map("sent_at")
+  readAt            DateTime?            @db.DateTime(3) @map("read_at")
+  failureReason     String?              @db.VarChar(255) @map("failure_reason")
+
+  createdAt DateTime @default(now()) @db.DateTime(3) @map("created_at")
+  updatedAt DateTime @updatedAt @db.DateTime(3) @map("updated_at")
+
+  @@index([tenantId, recipientUserUuid, status], map: "idx_notifications_tenant_recipient_status")
+  @@index([tenantId, createdAt], map: "idx_notifications_tenant_created_at")
+  @@map("notifications")
+}

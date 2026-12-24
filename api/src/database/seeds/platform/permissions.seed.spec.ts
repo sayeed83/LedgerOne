@@ -6,6 +6,10 @@ import { purchaseManifest } from "../../../shared/purchase/module.manifest";
 import { bankingManifest } from "../../../shared/banking/module.manifest";
 import { crmManifest } from "../../../shared/crm/module.manifest";
 import { payrollManifest } from "../../../shared/payroll/module.manifest";
+import { reportingManifest } from "../../../shared/reporting/module.manifest";
+import { auditManifest } from "../../../shared/audit/module.manifest";
+import { notificationManifest } from "../../../shared/notification/module.manifest";
+import { platformManifest } from "../../../shared/platform/module.manifest";
 import { PermissionDefinitionConflictError } from "../../../shared/authorization/domain/errors/authorization.errors";
 import { PermissionAction } from "../../../shared/authorization/domain/enums/permission-action.enum";
 import { Permission } from "../../../shared/authorization/domain/entities/permission.entity";
@@ -156,6 +160,39 @@ const APPROVED_PAYROLL_PERMISSIONS: Record<string, PermissionAction> = {
   "payroll.payslip.view": PermissionAction.View,
 };
 
+const APPROVED_REPORTING_PERMISSIONS: Record<string, PermissionAction> = {
+  "reporting.report.view": PermissionAction.View,
+  "reporting.dashboard.view": PermissionAction.View,
+  "reporting.dashboard.manage": PermissionAction.Edit,
+  "reporting.kpi.view": PermissionAction.View,
+  "reporting.kpi.manage": PermissionAction.Approve,
+};
+
+const APPROVED_AUDIT_PERMISSIONS: Record<string, PermissionAction> = {
+  "audit.log.view": PermissionAction.View,
+  "audit.log.record": PermissionAction.Create,
+};
+
+const APPROVED_NOTIFICATION_PERMISSIONS: Record<string, PermissionAction> = {
+  "notification.notification.view": PermissionAction.View,
+  "notification.notification.send": PermissionAction.Create,
+  "notification.preference.manage": PermissionAction.Edit,
+};
+
+const APPROVED_PLATFORM_PERMISSIONS: Record<string, PermissionAction> = {
+  "platform.attachment.view": PermissionAction.View,
+  "platform.attachment.create": PermissionAction.Create,
+  "platform.attachment.delete": PermissionAction.Delete,
+  "platform.import.view": PermissionAction.View,
+  "platform.import.execute": PermissionAction.Create,
+  "platform.export.view": PermissionAction.View,
+  "platform.export.execute": PermissionAction.Create,
+  "platform.integration.view": PermissionAction.View,
+  "platform.integration.create": PermissionAction.Create,
+  "platform.integration.authorize": PermissionAction.Approve,
+  "platform.integration.revoke": PermissionAction.Delete,
+};
+
 /** An in-memory permission store behind the fake repository, so repeated runs see earlier registrations. */
 function buildStatefulDeps() {
   const repository = createFakeAuthorizationRepository();
@@ -186,7 +223,7 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
   });
 
   it("no other catalogued module declares any permission yet", () => {
-    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest && m !== crmManifest && m !== payrollManifest)) {
+    for (const manifest of MODULE_MANIFESTS.filter((m) => m !== salesManifest && m !== purchaseManifest && m !== bankingManifest && m !== crmManifest && m !== payrollManifest && m !== reportingManifest && m !== auditManifest && m !== notificationManifest && m !== platformManifest)) {
       expect(manifest.permissions).toEqual([]);
     }
   });
@@ -210,6 +247,17 @@ describe("module manifest catalog and Sales permission declaration (ADR-009 §1/
     const declared = Object.fromEntries(payrollManifest.permissions.map((p) => [p.permissionKey, p.action]));
     expect(declared).toEqual(APPROVED_PAYROLL_PERMISSIONS);
   });
+
+  it("Reporting declares exactly the approved Reporting permissions", () => {
+    const declared = Object.fromEntries(reportingManifest.permissions.map((p) => [p.permissionKey, p.action]));
+    expect(declared).toEqual(APPROVED_REPORTING_PERMISSIONS);
+  });
+
+  it("Audit, Notification, and Platform declare exactly the approved Part 12 permissions", () => {
+    expect(Object.fromEntries(auditManifest.permissions.map((p) => [p.permissionKey, p.action]))).toEqual(APPROVED_AUDIT_PERMISSIONS);
+    expect(Object.fromEntries(notificationManifest.permissions.map((p) => [p.permissionKey, p.action]))).toEqual(APPROVED_NOTIFICATION_PERMISSIONS);
+    expect(Object.fromEntries(platformManifest.permissions.map((p) => [p.permissionKey, p.action]))).toEqual(APPROVED_PLATFORM_PERMISSIONS);
+  });
 });
 
 describe("registerManifestPermissions (ADR-009 §2)", () => {
@@ -224,10 +272,14 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
       ...Object.keys(APPROVED_BANKING_PERMISSIONS),
       ...Object.keys(APPROVED_CRM_PERMISSIONS),
       ...Object.keys(APPROVED_PAYROLL_PERMISSIONS),
+      ...Object.keys(APPROVED_REPORTING_PERMISSIONS),
+      ...Object.keys(APPROVED_AUDIT_PERMISSIONS),
+      ...Object.keys(APPROVED_NOTIFICATION_PERMISSIONS),
+      ...Object.keys(APPROVED_PLATFORM_PERMISSIONS),
     ];
     expect(registered.sort()).toEqual(expectedKeys.sort());
     expect([...store.keys()].sort()).toEqual(expectedKeys.sort());
-    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS, ...APPROVED_CRM_PERMISSIONS, ...APPROVED_PAYROLL_PERMISSIONS })) {
+    for (const [key, action] of Object.entries({ ...APPROVED_PRICE_LIST_PERMISSIONS, ...APPROVED_PURCHASE_PERMISSIONS, ...APPROVED_BANKING_PERMISSIONS, ...APPROVED_CRM_PERMISSIONS, ...APPROVED_PAYROLL_PERMISSIONS, ...APPROVED_REPORTING_PERMISSIONS, ...APPROVED_AUDIT_PERMISSIONS, ...APPROVED_NOTIFICATION_PERMISSIONS, ...APPROVED_PLATFORM_PERMISSIONS })) {
       expect(store.get(key)?.action).toBe(action);
     }
   });
@@ -240,7 +292,7 @@ describe("registerManifestPermissions (ADR-009 §2)", () => {
     await registerManifestPermissions(MODULE_MANIFESTS, deps);
 
     expect(deps.repository.createPermission).not.toHaveBeenCalled();
-    expect(store.size).toBe(130);
+    expect(store.size).toBe(151);
   });
 
   it("fails loudly on a conflicting existing definition instead of overwriting it", async () => {
