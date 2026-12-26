@@ -136,9 +136,21 @@ export function PurchaseInvoiceDetailScreen() {
         title="Purchase Invoice"
         description="Three-way match verification (PO-004, PIV-001) and Accounts Payable Journal Entry posting (Ch.58)."
         actions={
-          <LoadingButton variant="ghost" size="sm" isLoading={false} onClick={() => router.push("/purchase-invoices")}>
-            Back to Purchase Invoices
-          </LoadingButton>
+          <div className="flex items-center gap-2">
+            {inv && (
+              <LoadingButton
+                variant="secondary"
+                size="sm"
+                isLoading={false}
+                onClick={() => router.push(`/purchase-invoices/${inv.uuid}/print`)}
+              >
+                Print / Download PDF
+              </LoadingButton>
+            )}
+            <LoadingButton variant="ghost" size="sm" isLoading={false} onClick={() => router.push("/purchase-invoices")}>
+              Back to Purchase Invoices
+            </LoadingButton>
+          </div>
         }
       />
 

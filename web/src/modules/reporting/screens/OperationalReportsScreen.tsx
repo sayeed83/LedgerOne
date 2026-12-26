@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { ErrorAlert } from "@ledgerone/ui";
@@ -41,11 +41,11 @@ function ReportsContent({ companyUuid }: { companyUuid: string }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Financial Overview (Ch.81)</h2>
-            <p className="text-sm text-slate-600">{financial?.statusReason ?? "Loading..."}</p>
+            <h2 className="text-lg font-semibold text-ink light:text-light-ink">Financial Overview (Ch.81)</h2>
+            <p className="text-sm text-ink-muted light:text-light-ink-muted">{financial?.statusReason ?? "Loading..."}</p>
           </div>
           {financial && <StatusBadge status={financial.reportStatus} />}
         </div>
@@ -77,7 +77,7 @@ function ReportsContent({ companyUuid }: { companyUuid: string }) {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                  className="rounded-md border border-surface-borderStrong light:border-light-surface-borderStrong bg-surface-sunken light:bg-light-surface-sunken px-3 py-1.5 text-sm font-medium text-ink light:text-light-ink hover:bg-white/[0.06] light:hover:bg-black/[0.04]"
                 >
                   {link.label} →
                 </Link>
@@ -87,16 +87,16 @@ function ReportsContent({ companyUuid }: { companyUuid: string }) {
         )}
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Operational Report (Ch.82)</h2>
-            <p className="text-sm text-slate-600">
+            <h2 className="text-lg font-semibold text-ink light:text-light-ink">Operational Report (Ch.82)</h2>
+            <p className="text-sm text-ink-muted light:text-light-ink-muted">
               {operational?.readOnlyNotice ?? "Loading cross-module operational snapshot..."}
             </p>
           </div>
           {operational && (
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+            <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-400 light:bg-emerald-50 light:text-emerald-700">
               {operational.freshness} • {new Date(operational.generatedAt).toLocaleString()}
             </span>
           )}
@@ -179,9 +179,9 @@ function ReportsContent({ companyUuid }: { companyUuid: string }) {
 
 function MetricCard({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-1 text-base font-semibold text-slate-900">{value}</div>
+    <div className="rounded-md border border-surface-border light:border-light-surface-border bg-surface-sunken light:bg-light-surface-sunken p-3">
+      <div className="text-xs font-medium uppercase tracking-wide text-ink-faint light:text-light-ink-faint">{label}</div>
+      <div className="mt-1 text-base font-semibold text-ink light:text-light-ink">{value}</div>
     </div>
   );
 }
@@ -196,20 +196,20 @@ function DomainCard({
   rows: Array<[string, string | number]>;
 }) {
   return (
-    <div className="flex flex-col justify-between rounded-md border border-slate-200 p-4">
+    <div className="flex flex-col justify-between rounded-md border border-surface-border light:border-light-surface-border p-4">
       <div>
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+        <h3 className="text-sm font-semibold text-ink light:text-light-ink">{title}</h3>
         <dl className="mt-3 space-y-1.5 text-sm">
           {rows.map(([label, value]) => (
             <div key={label} className="flex items-center justify-between gap-2">
-              <dt className="text-slate-600">{label}</dt>
-              <dd className="font-medium text-slate-900">{value}</dd>
+              <dt className="text-ink-muted light:text-light-ink-muted">{label}</dt>
+              <dd className="font-medium text-ink light:text-light-ink">{value}</dd>
             </div>
           ))}
         </dl>
       </div>
-      <div className="mt-4 pt-2 border-t border-slate-100">
-        <Link href={href} className="text-xs font-medium text-blue-600 hover:underline">
+      <div className="mt-4 pt-2 border-t border-surface-border light:border-light-surface-border">
+        <Link href={href} className="text-xs font-medium text-primary-400 light:text-primary-600 hover:underline">
           Drill down →
         </Link>
       </div>

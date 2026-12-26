@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,16 +42,16 @@ function Panels({ companyUuid }: { companyUuid: string }) {
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Stock Valuation (Ch.43, VAL-001–003)</h2>
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-semibold text-ink light:text-light-ink">Stock Valuation (Ch.43, VAL-001–003)</h2>
         {valuation.error && <ErrorAlert message={valuation.error.message} />}
         {valuation.data && (
           <dl className="space-y-1 text-sm">
-            <div className="flex justify-between"><dt className="text-slate-600">Active Method</dt><dd className="font-semibold">{valuation.data.method}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-600">Active Layers</dt><dd>{valuation.data.activeLayerCount}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-600">Total Qty</dt><dd>{valuation.data.totalQuantity}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-600">Total Value</dt><dd>{valuation.data.totalValue}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-600">Weighted Avg Cost</dt><dd>{valuation.data.weightedAverageCost}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-muted light:text-light-ink-muted">Active Method</dt><dd className="font-semibold">{valuation.data.method}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-muted light:text-light-ink-muted">Active Layers</dt><dd>{valuation.data.activeLayerCount}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-muted light:text-light-ink-muted">Total Qty</dt><dd>{valuation.data.totalQuantity}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-muted light:text-light-ink-muted">Total Value</dt><dd>{valuation.data.totalValue}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-muted light:text-light-ink-muted">Weighted Avg Cost</dt><dd>{valuation.data.weightedAverageCost}</dd></div>
           </dl>
         )}
         <div className="flex gap-2 items-end pt-2">
@@ -62,17 +62,17 @@ function Panels({ companyUuid }: { companyUuid: string }) {
         </div>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Serial Numbers (Ch.41, SER-001–003)</h2>
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-semibold text-ink light:text-light-ink">Serial Numbers (Ch.41, SER-001–003)</h2>
         {serials.error && <ErrorAlert message={serials.error.message} />}
-        <ul className="space-y-1 text-sm text-slate-700">
+        <ul className="space-y-1 text-sm text-ink light:text-light-ink">
           {(serials.data ?? []).map((s) => (
             <li key={s.uuid} className="flex justify-between">
               <span>{s.serialNumber}</span>
-              <span className="text-xs text-slate-500">{s.status} • {s.movementCount} move(s)</span>
+              <span className="text-xs text-ink-faint light:text-light-ink-faint">{s.status} • {s.movementCount} move(s)</span>
             </li>
           ))}
-          {serials.data?.length === 0 && <li className="text-slate-400">No serial numbers registered yet.</li>}
+          {serials.data?.length === 0 && <li className="text-ink-faint light:text-light-ink-faint">No serial numbers registered yet.</li>}
         </ul>
       </section>
     </div>

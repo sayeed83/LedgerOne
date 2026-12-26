@@ -144,9 +144,21 @@ export function InvoiceDetailScreen() {
         title="Invoice"
         description="Sales Invoice details, tax totals, and Journal Entry posting (Ch.50)."
         actions={
-          <LoadingButton variant="ghost" size="sm" isLoading={false} onClick={() => router.push("/invoices")}>
-            Back to Invoices
-          </LoadingButton>
+          <div className="flex items-center gap-2">
+            {invoice && (
+              <LoadingButton
+                variant="secondary"
+                size="sm"
+                isLoading={false}
+                onClick={() => router.push(`/invoices/${invoice.uuid}/print`)}
+              >
+                Print / Download PDF
+              </LoadingButton>
+            )}
+            <LoadingButton variant="ghost" size="sm" isLoading={false} onClick={() => router.push("/invoices")}>
+              Back to Invoices
+            </LoadingButton>
+          </div>
         }
       />
 

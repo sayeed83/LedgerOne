@@ -79,7 +79,7 @@ function ImportsTable({ companyUuid }: { companyUuid: string }) {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="rounded-lg bg-primary-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-600"
         >
           Run Import Job
         </button>
@@ -108,9 +108,9 @@ function ImportsTable({ companyUuid }: { companyUuid: string }) {
           />
           <TextInput label="Source File Name" value={fileName} onChange={(e) => setFileName(e.target.value)} />
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Rows (JSON Array)</label>
+            <label className="mb-1 block text-sm font-medium text-ink light:text-light-ink">Rows (JSON Array)</label>
             <textarea
-              className="w-full rounded-md border border-slate-300 p-2 font-mono text-xs"
+              className="w-full rounded-md border border-surface-borderStrong bg-surface-sunken p-2 font-mono text-xs text-ink light:border-light-surface-borderStrong light:bg-light-surface-sunken light:text-light-ink"
               rows={6}
               value={rowsJson}
               onChange={(e) => setRowsJson(e.target.value)}

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -106,7 +106,7 @@ function IntegrationsPanel({ companyUuid }: { companyUuid: string }) {
             {row.original.status === ApiIntegrationStatus.Requested && (
               <button
                 type="button"
-                className="text-xs font-medium text-emerald-700 hover:underline"
+                className="text-xs font-medium text-emerald-400 light:text-emerald-700 hover:underline"
                 onClick={() => authorizeMut.mutate(row.original)}
               >
                 Authorize
@@ -115,7 +115,7 @@ function IntegrationsPanel({ companyUuid }: { companyUuid: string }) {
             {row.original.status !== ApiIntegrationStatus.Revoked && (
               <button
                 type="button"
-                className="text-xs font-medium text-red-600 hover:underline"
+                className="text-xs font-medium text-red-400 light:text-red-600 hover:underline"
                 onClick={() => revokeMut.mutate(row.original.uuid)}
               >
                 Revoke
@@ -131,9 +131,9 @@ function IntegrationsPanel({ companyUuid }: { companyUuid: string }) {
   return (
     <div className="space-y-4">
       {oneTimeSecret && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="rounded-md border border-warning-500/40 bg-warning-500/10 p-4 text-sm text-ink light:border-amber-300 light:bg-amber-50 light:text-amber-900">
           <div className="font-semibold">Copy this one-time Client Secret now — it will not be shown again:</div>
-          <code className="mt-1 block break-all rounded bg-white p-2 font-mono text-xs">
+          <code className="mt-1 block break-all rounded bg-surface-card light:bg-light-surface-card p-2 font-mono text-xs">
             {oneTimeSecret}
           </code>
         </div>
@@ -143,7 +143,7 @@ function IntegrationsPanel({ companyUuid }: { companyUuid: string }) {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="rounded-lg bg-primary-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-600"
         >
           Request Integration
         </button>

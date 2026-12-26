@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,50 +66,50 @@ function GovernancePanels({ companyUuid }: { companyUuid: string }) {
 
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Time Zones (Ch.8, TZ-001)</h2>
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-semibold text-ink light:text-light-ink">Time Zones (Ch.8, TZ-001)</h2>
         {tzQuery.error && <ErrorAlert message={tzQuery.error.message} />}
         <div className="flex gap-2 items-end">
           <div className="flex-1"><TextInput label="IANA Zone" value={ianaZone} onChange={(e) => setIanaZone(e.target.value)} /></div>
           <LoadingButton isLoading={addTz.isPending} onClick={() => addTz.mutate()}>Set</LoadingButton>
         </div>
-        <ul className="text-sm text-slate-700 space-y-1">
+        <ul className="text-sm text-ink light:text-light-ink space-y-1">
           {(tzQuery.data ?? []).map((t) => <li key={t.uuid}>{t.ianaZone} {t.isDefault ? "• Default" : ""}</li>)}
         </ul>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Business Locations (Ch.9, LOC-001)</h2>
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-semibold text-ink light:text-light-ink">Business Locations (Ch.9, LOC-001)</h2>
         <div className="grid gap-2 sm:grid-cols-3">
           <TextInput label="Name" value={locName} onChange={(e) => setLocName(e.target.value)} placeholder="HQ" />
           <Select label="Type" value={locType} onChange={setLocType} options={["REGISTERED", "BILLING", "SHIPPING", "WAREHOUSE"].map((v) => ({ value: v, label: v }))} />
           <TextInput label="Country" value={countryCode} onChange={(e) => setCountryCode(e.target.value)} placeholder="IN" />
         </div>
         <LoadingButton isLoading={addLoc.isPending} disabled={!locName.trim()} onClick={() => addLoc.mutate()}>Add Location</LoadingButton>
-        <ul className="text-sm text-slate-700 space-y-1">
+        <ul className="text-sm text-ink light:text-light-ink space-y-1">
           {(locQuery.data ?? []).map((l) => <li key={l.uuid}>{l.name} ({l.locationType} • {l.countryCode})</li>)}
         </ul>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Approval Workflows (Ch.13, APR-001–004)</h2>
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-semibold text-ink light:text-light-ink">Approval Workflows (Ch.13, APR-001–004)</h2>
         <div className="grid gap-2 sm:grid-cols-3">
           <TextInput label="Workflow Name" value={wfName} onChange={(e) => setWfName(e.target.value)} placeholder="PO > 10k" />
           <TextInput label="Entity Type" value={wfEntity} onChange={(e) => setWfEntity(e.target.value)} />
           <TextInput label="Threshold" value={wfThreshold} onChange={(e) => setWfThreshold(e.target.value)} />
         </div>
         <LoadingButton isLoading={addWf.isPending} disabled={!wfName.trim()} onClick={() => addWf.mutate()}>Add Workflow</LoadingButton>
-        <ul className="text-sm text-slate-700 space-y-1">
+        <ul className="text-sm text-ink light:text-light-ink space-y-1">
           {(wfQuery.data ?? []).map((w) => <li key={w.uuid}>{w.name} — {w.entityType} ≥ {w.thresholdAmount}</li>)}
         </ul>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Authority Delegations (Ch.14)</h2>
-        <p className="text-xs text-slate-500">Active delegations configured via <code>/api/v1/delegations</code>.</p>
-        <ul className="text-sm text-slate-700 space-y-1">
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+        <h2 className="text-base font-semibold text-ink light:text-light-ink">Authority Delegations (Ch.14)</h2>
+        <p className="text-xs text-ink-faint light:text-light-ink-faint">Active delegations configured via <code>/api/v1/delegations</code>.</p>
+        <ul className="text-sm text-ink light:text-light-ink space-y-1">
           {(dlgQuery.data ?? []).map((d) => <li key={d.uuid}>{d.scope} → {d.delegateUserUuid} ({d.isActive ? "Active" : "Revoked"})</li>)}
-          {dlgQuery.data?.length === 0 && <li className="text-slate-400">No delegations yet.</li>}
+          {dlgQuery.data?.length === 0 && <li className="text-ink-faint light:text-light-ink-faint">No delegations yet.</li>}
         </ul>
       </section>
     </div>

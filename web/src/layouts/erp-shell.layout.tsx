@@ -131,12 +131,12 @@ export function ErpShell({ children }: { children: ReactNode }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col border-r border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card transition-[transform,width] lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen shrink-0 flex-col border-r border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card transition-[transform,width] print:hidden lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
           isMobileNavOpen ? "translate-x-0" : "-translate-x-full"
         } ${isCollapsed ? "lg:w-20 w-64" : "w-64"}`}
       >
         <div
-          className={`flex h-16 items-center gap-3 border-b border-surface-border light:border-light-surface-border px-5 ${
+          className={`flex h-16 shrink-0 items-center gap-3 border-b border-surface-border light:border-light-surface-border px-5 ${
             isCollapsed ? "lg:justify-center lg:px-3" : ""
           }`}
         >
@@ -168,7 +168,7 @@ export function ErpShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-3 py-4">
+        <nav aria-label="Primary" className="sidebar-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-0.5">
             {NAV_ENTRIES.map((entry, index) => {
               if (entry.kind === "link") {
@@ -220,7 +220,7 @@ export function ErpShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-h-screen flex-1 flex-col lg:pl-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card px-4 print:hidden sm:px-6">
           <button
             type="button"
             onClick={() => setIsMobileNavOpen(true)}
@@ -324,7 +324,7 @@ export function ErpShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 print:p-0 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -85,11 +85,11 @@ function KpiTable({ companyUuid }: { companyUuid: string }) {
         header: "Status",
         cell: (info) => {
           const val = info.getValue();
-          if (val === null) return <span className="text-xs text-slate-500">Baseline</span>;
+          if (val === null) return <span className="text-xs text-ink-faint light:text-light-ink-faint">Baseline</span>;
           return (
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                val ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                val ? "bg-emerald-500/15 text-emerald-400 light:bg-emerald-50 light:text-emerald-700" : "bg-amber-500/15 text-amber-400 light:bg-amber-50 light:text-amber-700"
               }`}
             >
               {val ? "ON TARGET" : "BELOW TARGET"}
@@ -104,7 +104,7 @@ function KpiTable({ companyUuid }: { companyUuid: string }) {
         cell: ({ row }) => (
           <button
             type="button"
-            className="text-xs font-medium text-blue-600 hover:underline"
+            className="text-xs font-medium text-primary-400 light:text-primary-600 hover:underline"
             onClick={() => {
               setEditingKpi(row.original);
               setEditTarget(row.original.targetValue ?? "");
@@ -128,7 +128,7 @@ function KpiTable({ companyUuid }: { companyUuid: string }) {
         <button
           type="button"
           onClick={() => setIsCreateOpen(true)}
-          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="rounded-lg bg-primary-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-600"
         >
           New KPI
         </button>
@@ -141,7 +141,7 @@ function KpiTable({ companyUuid }: { companyUuid: string }) {
         isError={kpisQuery.isError}
         errorMessage={getReportingErrorMessage(kpisQuery.error)}
         getRowKey={(k) => k.uuid}
-        emptyIcon={<BarChartIcon className="h-8 w-8 text-slate-400" />}
+        emptyIcon={<BarChartIcon className="h-8 w-8 text-ink-faint light:text-light-ink-faint" />}
         emptyTitle="No KPI definitions yet"
         emptyDescription="Create a KPI definition with a documented formula and optional target."
       />
@@ -220,7 +220,7 @@ function KpiTable({ companyUuid }: { companyUuid: string }) {
         {editingKpi && (
           <div className="space-y-4">
             {updateKpi.error && <ErrorAlert message={getReportingErrorMessage(updateKpi.error)} />}
-            <p className="text-sm text-slate-600">{editingKpi.formulaDescription}</p>
+            <p className="text-sm text-ink-muted light:text-light-ink-muted">{editingKpi.formulaDescription}</p>
             <TextInput
               label="Target Value"
               value={editTarget}

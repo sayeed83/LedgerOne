@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,8 +63,8 @@ function Panels({ companyUuid }: { companyUuid: string }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-semibold text-slate-900">Cash Flow Statement (Ch.27)</h2>
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm">
+        <h2 className="text-base font-semibold text-ink light:text-light-ink">Cash Flow Statement (Ch.27)</h2>
         {cf.error && <ErrorAlert message={cf.error.message} />}
         {cf.data && (
           <div className="mt-3 grid gap-3 sm:grid-cols-4">
@@ -77,43 +77,43 @@ function Panels({ companyUuid }: { companyUuid: string }) {
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-          <h2 className="text-base font-semibold text-slate-900">Voucher Types (Ch.21–23)</h2>
+        <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+          <h2 className="text-base font-semibold text-ink light:text-light-ink">Voucher Types (Ch.21–23)</h2>
           <div className="grid gap-2 sm:grid-cols-2">
             <TextInput label="Code" value={vtCode} onChange={(e) => setVtCode(e.target.value)} placeholder="PMT" />
             <TextInput label="Name" value={vtName} onChange={(e) => setVtName(e.target.value)} placeholder="Payment Voucher" />
           </div>
           <LoadingButton isLoading={addVt.isPending} disabled={!vtCode || !vtName} onClick={() => addVt.mutate()}>Add Voucher Type</LoadingButton>
-          <ul className="text-sm text-slate-700 space-y-1">
+          <ul className="text-sm text-ink light:text-light-ink space-y-1">
             {(vts.data ?? []).map((v) => <li key={v.uuid}>{v.code} — {v.name} ({v.prefix})</li>)}
           </ul>
         </section>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-          <h2 className="text-base font-semibold text-slate-900">Cost Centers (Ch.28, CCT-001–003)</h2>
+        <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-3">
+          <h2 className="text-base font-semibold text-ink light:text-light-ink">Cost Centers (Ch.28, CCT-001–003)</h2>
           <div className="grid gap-2 sm:grid-cols-2">
             <TextInput label="Code" value={ccCode} onChange={(e) => setCcCode(e.target.value)} placeholder="CC-OPS" />
             <TextInput label="Name" value={ccName} onChange={(e) => setCcName(e.target.value)} placeholder="Operations" />
           </div>
           <LoadingButton isLoading={addCc.isPending} disabled={!ccCode || !ccName} onClick={() => addCc.mutate()}>Add Cost Center</LoadingButton>
-          <ul className="text-sm text-slate-700 space-y-1">
+          <ul className="text-sm text-ink light:text-light-ink space-y-1">
             {(ccs.data ?? []).map((c) => <li key={c.uuid}>{c.code} — {c.name}</li>)}
           </ul>
         </section>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-2">
-          <h2 className="text-base font-semibold text-slate-900">Budgets (Ch.29)</h2>
-          <ul className="text-sm text-slate-700 space-y-1">
+        <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-2">
+          <h2 className="text-base font-semibold text-ink light:text-light-ink">Budgets (Ch.29)</h2>
+          <ul className="text-sm text-ink light:text-light-ink space-y-1">
             {(budgets.data ?? []).map((b) => <li key={b.uuid}>{b.name} — {b.totalBudgeted}</li>)}
-            {budgets.data?.length === 0 && <li className="text-slate-400">No budgets created yet.</li>}
+            {budgets.data?.length === 0 && <li className="text-ink-faint light:text-light-ink-faint">No budgets created yet.</li>}
           </ul>
         </section>
 
-        <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm space-y-2">
-          <h2 className="text-base font-semibold text-slate-900">Financial Closings (Ch.32)</h2>
-          <ul className="text-sm text-slate-700 space-y-1">
+        <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm space-y-2">
+          <h2 className="text-base font-semibold text-ink light:text-light-ink">Financial Closings (Ch.32)</h2>
+          <ul className="text-sm text-ink light:text-light-ink space-y-1">
             {(closings.data ?? []).map((c) => <li key={c.uuid}>{c.fiscalPeriodUuid} — {c.status}</li>)}
-            {closings.data?.length === 0 && <li className="text-slate-400">No closing checklists yet.</li>}
+            {closings.data?.length === 0 && <li className="text-ink-faint light:text-light-ink-faint">No closing checklists yet.</li>}
           </ul>
         </section>
       </div>
@@ -123,9 +123,9 @@ function Panels({ companyUuid }: { companyUuid: string }) {
 
 function Card({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-      <div className="text-xs font-medium uppercase text-slate-500">{label}</div>
-      <div className="mt-1 text-base font-semibold text-slate-900">{value}</div>
+    <div className="rounded-md border border-surface-border light:border-light-surface-border bg-surface-sunken light:bg-light-surface-sunken p-3">
+      <div className="text-xs font-medium uppercase text-ink-faint light:text-light-ink-faint">{label}</div>
+      <div className="mt-1 text-base font-semibold text-ink light:text-light-ink">{value}</div>
     </div>
   );
 }

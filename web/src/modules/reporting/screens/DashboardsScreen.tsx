@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -62,11 +62,11 @@ function DashboardsContent({ companyUuid }: { companyUuid: string }) {
         />
       )}
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Live Executive Dashboard</h2>
-            <p className="text-sm text-slate-600">
+            <h2 className="text-lg font-semibold text-ink light:text-light-ink">Live Executive Dashboard</h2>
+            <p className="text-sm text-ink-muted light:text-light-ink-muted">
               {execQuery.data
                 ? `Updated ${new Date(execQuery.data.generatedAt).toLocaleString()}`
                 : "Loading widgets..."}
@@ -75,7 +75,7 @@ function DashboardsContent({ companyUuid }: { companyUuid: string }) {
           <button
             type="button"
             onClick={() => setIsDrawerOpen(true)}
-            className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            className="rounded-lg bg-primary-500 px-3.5 py-2 text-sm font-medium text-white hover:bg-primary-600"
           >
             New Dashboard Config
           </button>
@@ -83,24 +83,24 @@ function DashboardsContent({ companyUuid }: { companyUuid: string }) {
 
         <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {(execQuery.data?.widgets ?? []).map((widget) => (
-            <div key={widget.widgetKey} className="rounded-md border border-slate-200 p-4">
+            <div key={widget.widgetKey} className="rounded-md border border-surface-border light:border-light-surface-border p-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-900">{widget.title}</h3>
-                <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                <h3 className="text-sm font-semibold text-ink light:text-light-ink">{widget.title}</h3>
+                <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-400 light:bg-emerald-50 light:text-emerald-700">
                   {widget.freshness}
                 </span>
               </div>
               <dl className="mt-3 space-y-1 text-sm">
                 {Object.entries(widget.metrics).map(([metric, value]) => (
                   <div key={metric} className="flex items-center justify-between gap-2">
-                    <dt className="text-slate-600">{metric}</dt>
-                    <dd className="font-medium text-slate-900">{value}</dd>
+                    <dt className="text-ink-muted light:text-light-ink-muted">{metric}</dt>
+                    <dd className="font-medium text-ink light:text-light-ink">{value}</dd>
                   </div>
                 ))}
               </dl>
-              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2 text-xs text-slate-500">
+              <div className="mt-3 flex items-center justify-between border-t border-surface-border light:border-light-surface-border pt-2 text-xs text-ink-faint light:text-light-ink-faint">
                 <span>{new Date(widget.generatedAt).toLocaleTimeString()}</span>
-                <Link href={widget.href} className="font-medium text-blue-600 hover:underline">
+                <Link href={widget.href} className="font-medium text-primary-400 light:text-primary-600 hover:underline">
                   Open →
                 </Link>
               </div>
@@ -109,26 +109,26 @@ function DashboardsContent({ companyUuid }: { companyUuid: string }) {
         </div>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900">Saved Role-Scoped Dashboards</h2>
+      <section className="rounded-lg border border-surface-border light:border-light-surface-border bg-surface-card light:bg-light-surface-card p-5 shadow-sm">
+        <h2 className="text-lg font-semibold text-ink light:text-light-ink">Saved Role-Scoped Dashboards</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {(dashboardsQuery.data ?? []).map((dashboard) => (
-            <div key={dashboard.uuid} className="rounded-md border border-slate-200 p-4">
+            <div key={dashboard.uuid} className="rounded-md border border-surface-border light:border-light-surface-border p-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-semibold text-slate-900">{dashboard.name}</h3>
-                <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                <h3 className="font-semibold text-ink light:text-light-ink">{dashboard.name}</h3>
+                <span className="rounded bg-white/[0.08] light:bg-slate-100 px-2 py-0.5 text-xs font-medium text-ink light:text-light-ink">
                   {dashboard.roleName}
                   {dashboard.isDefault ? " • Default" : ""}
                 </span>
               </div>
               {dashboard.description && (
-                <p className="mt-1 text-sm text-slate-600">{dashboard.description}</p>
+                <p className="mt-1 text-sm text-ink-muted light:text-light-ink-muted">{dashboard.description}</p>
               )}
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {dashboard.widgets.map((widgetKey) => (
                   <span
                     key={widgetKey}
-                    className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700"
+                    className="rounded border border-surface-border light:border-light-surface-border bg-surface-sunken light:bg-light-surface-sunken px-2 py-0.5 text-xs text-ink light:text-light-ink"
                   >
                     {widgetKey}
                   </span>
@@ -137,7 +137,7 @@ function DashboardsContent({ companyUuid }: { companyUuid: string }) {
             </div>
           ))}
           {dashboardsQuery.data?.length === 0 && (
-            <p className="text-sm text-slate-500">No saved dashboard configurations yet.</p>
+            <p className="text-sm text-ink-faint light:text-light-ink-faint">No saved dashboard configurations yet.</p>
           )}
         </div>
       </section>
@@ -169,7 +169,7 @@ function DashboardsContent({ companyUuid }: { companyUuid: string }) {
             onChange={(e) => setRoleName(e.target.value)}
             placeholder="Accountant"
           />
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 text-sm text-ink light:text-light-ink">
             <input
               type="checkbox"
               checked={isDefault}
@@ -178,10 +178,10 @@ function DashboardsContent({ companyUuid }: { companyUuid: string }) {
             Default dashboard for this role
           </label>
           <div>
-            <div className="mb-2 text-sm font-medium text-slate-700">Widgets</div>
+            <div className="mb-2 text-sm font-medium text-ink light:text-light-ink">Widgets</div>
             <div className="space-y-1.5">
               {DASHBOARD_WIDGET_KEYS.map((key) => (
-                <label key={key} className="flex items-center gap-2 text-sm text-slate-700">
+                <label key={key} className="flex items-center gap-2 text-sm text-ink light:text-light-ink">
                   <input
                     type="checkbox"
                     checked={selectedWidgets.includes(key)}
